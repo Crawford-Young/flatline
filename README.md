@@ -1,6 +1,6 @@
 # Flatline
 
-A 3D third-person cell shooter. You are a white blood cell defending a dying body from invaders. The first stage is a greybox: shapes and movement only, no art pass yet.
+A 3D over-the-shoulder third-person cell shooter (hero-shooter camera: the cell sits left of the crosshair). You are a white blood cell defending a dying body from invaders. The first stage is a greybox: shapes and movement only, no art pass yet.
 
 Built with Godot 4.7 (Forward+) and GDScript, tested with GUT.
 

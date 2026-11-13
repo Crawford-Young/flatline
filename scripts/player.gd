@@ -9,6 +9,7 @@ signal dashed(origin: Vector3, direction: Vector3)
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
 const AIM_DISTANCE := 500.0  ## far point used when nothing is under the crosshair
+const SHOULDER_CLEARANCE := 0.3  ## gap kept between the arm origin and a wall on the right (arm sphere radius 0.25)
 const AIM_MASK := 0xFFFFFFFF  ## every layer: walls now, enemies on their own layer later
 
 var swim := SwimMotion.new()
@@ -19,6 +20,7 @@ var yaw := 0.0
 var pitch := 0.0
 var aim_point := Vector3.ZERO  ## world point under the crosshair, refreshed every physics tick
 var _dash_was_down := false
+var _shoulder_reach := 0.0  ## the scene's right-shoulder offset of the spring arm origin
 
 @onready var _body: Node3D = $Body
 @onready var _weapon_arm: Node3D = $Body/WeaponArm
@@ -30,6 +32,7 @@ var _dash_was_down := false
 
 func _ready() -> void:
 	_arm.add_excluded_object(get_rid())
+	_shoulder_reach = _arm.position.x
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -59,6 +62,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = swim.step(velocity, wish_dir, delta)
 	move_and_slide()
+	update_shoulder()
 	_update_aim()
 	weapon.tick(delta)
 	if Input.is_action_pressed(&"fire") and weapon.try_fire():
@@ -70,6 +74,19 @@ func set_look(new_yaw: float, new_pitch: float) -> void:
 	pitch = new_pitch
 	_pivot.rotation = Vector3(pitch, yaw, 0.0)
 	_body.rotation.y = yaw  # the visor and chest core mark the front
+
+
+## Slides the spring arm origin out to the right shoulder, shortened so it never starts inside a wall on the right
+## (a cast that starts inside geometry reports no hit and would put the camera outside the arena).
+func update_shoulder() -> void:
+	var from := _pivot.global_position
+	var to := from + _pivot.global_basis.x * (_shoulder_reach + SHOULDER_CLEARANCE)
+	var query := PhysicsRayQueryParameters3D.create(from, to, _arm.collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	var reach := _shoulder_reach
+	if not hit.is_empty():
+		reach = clampf(from.distance_to(hit.position) - SHOULDER_CLEARANCE, 0.0, _shoulder_reach)
+	_arm.position.x = reach
 
 
 ## Dashes along the wish direction, or the full view forward (yaw and pitch) when not swimming.
