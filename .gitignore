@@ -1,0 +1,7 @@
+.godot/
+export_presets.cfg
+node_modules/
+*.tmp
+*.blend1
+.env
+*.log
