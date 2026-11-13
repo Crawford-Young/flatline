@@ -1,9 +1,10 @@
 class_name Player
 extends CharacterBody3D
 ## The white blood cell. Reads input and the mouse look, builds the wish direction, and lets
-## SwimMotion own the velocity; fires Weapon-gated projectiles at the point under the crosshair.
+## SwimMotion (or Dash while a dash is active) own the velocity; fires Weapon-gated projectiles at the point under the crosshair.
 
 signal fired(origin: Vector3, direction: Vector3)
+signal dashed(origin: Vector3, direction: Vector3)
 
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
@@ -12,9 +13,11 @@ const AIM_MASK := 0xFFFFFFFF  ## every layer: walls now, enemies on their own la
 
 var swim := SwimMotion.new()
 var weapon := Weapon.new()
+var dash := Dash.new()
 var wish_dir := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
+var _dash_was_down := false
 
 @onready var _body: Node3D = $Body
 @onready var _pivot: Node3D = $CameraPivot
@@ -42,7 +45,16 @@ func _physics_process(delta: float) -> void:
 		Input.get_axis(&"swim_back", &"swim_forward"),
 		Input.get_axis(&"swim_left", &"swim_right"),
 		Input.get_axis(&"swim_down", &"swim_up"))
-	velocity = swim.step(velocity, wish_dir, delta)
+	dash.tick(delta)
+	var dash_down := Input.is_action_pressed(&"dash")
+	# Edge detected here, not with Input.is_action_just_pressed: hand-ticked tests never advance its frame.
+	if dash_down and not _dash_was_down:
+		_try_dash()
+	_dash_was_down = dash_down
+	if dash.is_active():
+		velocity = dash.velocity()
+	else:
+		velocity = swim.step(velocity, wish_dir, delta)
 	move_and_slide()
 	weapon.tick(delta)
 	if Input.is_action_pressed(&"fire") and weapon.try_fire():
@@ -54,6 +66,15 @@ func set_look(new_yaw: float, new_pitch: float) -> void:
 	pitch = new_pitch
 	_pivot.rotation = Vector3(pitch, yaw, 0.0)
 	_body.rotation.y = yaw  # the nucleus marks the facing
+
+
+## Dashes along the wish direction, or the full view forward (yaw and pitch) when not swimming.
+func _try_dash() -> void:
+	var direction := wish_dir
+	if direction == Vector3.ZERO:
+		direction = SwimControls.wish_direction(yaw, pitch, 1.0, 0.0, 0.0)
+	if dash.try_start(direction):
+		dashed.emit(global_position, direction)
 
 
 func _fire() -> void:

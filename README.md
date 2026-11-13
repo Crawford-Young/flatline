@@ -10,7 +10,7 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 
 - `just run` — play the game (no probe)
 - `just ride` — play with the capture probe on; each ride writes `captures/ride_<stamp>.json` (gitignored)
-- `just analyze` — feel numbers from the newest capture (`just analyze file=captures/ride_….json` for another): duration, samples, max/mean speed, worst time to 90% of max speed from rest, worst stop distance, shots fired
+- `just analyze` — feel numbers from the newest capture (`just analyze file=captures/ride_….json` for another): duration, samples, swim max speed (dash travel excluded) and dash peak speed, mean speed, worst time to 90% of max speed from rest, worst stop distance (both skip episodes a dash touched), dash count/shortest/longest distance/smallest gap between starts (flagged under the cooldown), shots fired
 - `just ride-scripted` — hands-off headless ride on a fixed input timeline (proves probe + analyzer end to end)
 - `just edit` — open the editor
 - `just test` — headless GUT unit tests
@@ -26,6 +26,7 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 | W / S | Swim forward / back along the camera's look direction, including pitch |
 | A / D | Strafe left / right (horizontal) |
 | Space / Ctrl | Swim up / down (world vertical) |
+| Left Shift | Dash: a 0.15 s burst at 24 m/s along the swim direction (view forward, pitch included, when not swimming); 1.5 s cooldown from each dash start; hold does not repeat |
 | Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair |
 | Esc | Release the cursor; click to recapture |
 

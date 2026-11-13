@@ -21,8 +21,10 @@ func _ready() -> void:
 	add_child(main)
 	_player = main.get_node("Player")
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
-	_capture = RideCapture.new(_player.swim, _player.weapon, Engine.physics_ticks_per_second, stamp)
+	_capture = RideCapture.new(_player.swim, _player.weapon, _player.dash,
+		Engine.physics_ticks_per_second, stamp)
 	_player.fired.connect(_on_fired)
+	_player.dashed.connect(_on_dashed)
 	var dir := ProjectSettings.globalize_path(CAPTURE_DIR)
 	DirAccess.make_dir_recursive_absolute(dir)
 	if not FileAccess.file_exists(dir.path_join(".gdignore")):
@@ -51,9 +53,13 @@ func _on_fired(origin: Vector3, direction: Vector3) -> void:
 	_capture.add_fire(_now(), origin, direction)
 
 
+func _on_dashed(origin: Vector3, direction: Vector3) -> void:
+	_capture.add_dash(_now(), origin, direction)
+
+
 func _exit_tree() -> void:
 	var file := FileAccess.open(_path, FileAccess.WRITE)
 	file.store_string(_capture.to_json())
 	file.close()
-	print("RIDE_PROBE: wrote %d samples, %d shots -> %s" % [
-		_capture.sample_count(), _capture.to_dict().fires.size(), _path])
+	print("RIDE_PROBE: wrote %d samples, %d shots, %d dashes -> %s" % [
+		_capture.sample_count(), _capture.to_dict().fires.size(), _capture.to_dict().dashes.size(), _path])
