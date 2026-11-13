@@ -5,7 +5,7 @@ import { analyze, formatReport } from "./analyze-ride.mjs";
 
 const HZ = 100;
 const DT = 1 / HZ;
-const SWIM = { max_speed: 8, acceleration: 30, drag: 4 };
+const SWIM = { max_speed: 8, acceleration: 100, braking: 120 };
 
 // Build a capture from per-tick [speed along +x, wish x] pairs; position integrates the speed.
 function capture(ticks, fires = []) {

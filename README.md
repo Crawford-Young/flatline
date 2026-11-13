@@ -29,6 +29,6 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 | Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair |
 | Esc | Release the cursor; click to recapture |
 
-Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 30.0 m/s², `drag` 4.0 /s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s.
+Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 100.0 m/s², `braking` 120.0 m/s²; dash `speed` 24.0 m/s, `duration` 0.15 s, `cooldown` 1.5 s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s.
 
 After adding a `class_name` script, run `godot --headless --editor --quit --path .` once so headless GUT sees it.
