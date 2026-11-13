@@ -176,14 +176,8 @@ func test_shot_spawns_a_projectile_carrying_weapon_damage() -> void:
 func test_shot_aims_at_the_point_under_the_crosshair() -> void:
 	# Wall straight ahead. The camera sits above the cell, so the crosshair point on the wall is
 	# higher than the cell: a shot aimed there climbs slightly instead of flying along -Z.
-	var wall := StaticBody3D.new()
-	var shape := CollisionShape3D.new()
-	var box := BoxShape3D.new()
-	box.size = Vector3(40, 40, 1)
-	shape.shape = box
-	wall.add_child(shape)
-	wall.position = Vector3(0, 0, -20.5)
-	add_child_autofree(wall)
+	# It leaves from the muzzle (right of and ahead of the cell) toward that point.
+	_wall_ahead()
 	await wait_physics_frames(3)
 	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
 	var crosshair_point := Vector3(camera.global_position.x, camera.global_position.y, -20.0)
@@ -195,6 +189,98 @@ func test_shot_aims_at_the_point_under_the_crosshair() -> void:
 	var direction: Vector3 = params[1]
 	assert_almost_eq(direction, (crosshair_point - origin).normalized(), Vector3.ONE * 0.001)
 	assert_gt(direction.y, 0.01, "not along the body's facing")
+
+
+func _wall_ahead() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40, 40, 1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0, 0, -20.5)
+	add_child_autofree(wall)
+
+
+func test_body_is_a_humanoid_stand_in_about_1_8_m_tall() -> void:
+	var body: Node3D = player.get_node("Body")
+	assert_true(body is Node3D and not body is MeshInstance3D, "Body is a plain pivot holding the figure")
+	var capsule := (player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
+	assert_not_null(capsule)
+	assert_almost_eq(capsule.radius, 0.4, 0.001)
+	assert_almost_eq(capsule.height, 1.8, 0.001)
+	var head: MeshInstance3D = player.get_node("Body/Head")
+	var top := head.position.y + head.get_aabb().size.y / 2.0
+	assert_almost_eq(top, 0.9, 0.01, "head top is half the capsule height above the origin")
+	assert_not_null(player.get_node_or_null("Body/Torso"))
+	assert_not_null(player.get_node_or_null("Body/LegLeft"))
+	assert_not_null(player.get_node_or_null("Body/LegRight"))
+	assert_not_null(player.get_node_or_null("Body/ArmLeft"))
+	assert_not_null(player.get_node_or_null("Body/Core"))
+	assert_not_null(player.get_node_or_null("Body/WeaponArm/Weapon"))
+
+
+func test_visor_is_in_front_of_the_body_along_the_view_forward() -> void:
+	var visor: Node3D = player.get_node("Body/Visor")
+	for yaw in [0.0, 0.8, -2.2]:
+		player.set_look(yaw, 0.0)
+		var forward := SwimControls.wish_direction(yaw, 0.0, 1.0, 0.0, 0.0)
+		var offset := visor.global_position - player.global_position
+		assert_gt(offset.dot(forward), 0.15, "visor leads the body centre at yaw %s" % yaw)
+		assert_almost_eq(offset.dot(forward.cross(Vector3.UP)), 0.0, 0.01, "and sits on the centreline")
+
+
+func test_weapon_arm_points_at_the_wall_point_under_the_crosshair() -> void:
+	_wall_ahead()
+	await wait_physics_frames(3)
+	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var crosshair_point := Vector3(camera.global_position.x, camera.global_position.y, -20.0)
+	_ticks(1)
+	assert_almost_eq(player.aim_point, crosshair_point, Vector3.ONE * 0.01)
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	var forward := -arm.global_basis.z
+	var wanted := (crosshair_point - arm.global_position).normalized()
+	assert_lt(forward.angle_to(wanted), deg_to_rad(1.0))
+
+
+func test_weapon_arm_follows_the_aim_when_looking_up_and_around() -> void:
+	_wall_ahead()
+	await wait_physics_frames(3)
+	player.set_look(0.0, 1.2)
+	_ticks(1)
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	var wanted := SwimControls.arm_direction(arm.global_position, player.aim_point, -player.get_node("CameraPivot/SpringArm3D/Camera3D").global_basis.z)
+	assert_lt((-arm.global_basis.z).angle_to(wanted), deg_to_rad(1.0))
+
+
+func test_weapon_arm_points_along_the_view_when_the_aim_point_is_too_close() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(40, 40, 1)
+	shape.shape = box
+	wall.add_child(shape)
+	wall.position = Vector3(0, 0, -1.0)  # camera is ~4 m behind: the hit sits ~0.5 m from the shoulder
+	add_child_autofree(wall)
+	await wait_physics_frames(3)
+	_ticks(1)
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	assert_lt((arm.global_position - player.aim_point).length(), SwimControls.MIN_ARM_AIM_DISTANCE)
+	assert_lt((-arm.global_basis.z).angle_to(Vector3(0, 0, -1)), deg_to_rad(1.0))
+
+
+func test_muzzle_is_the_shot_origin_and_sits_at_the_weapon_tip() -> void:
+	_wall_ahead()
+	await wait_physics_frames(3)
+	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+	watch_signals(player)
+	Input.action_press(&"fire")
+	_ticks(1)
+	var params: Array = get_signal_parameters(player, "fired")
+	assert_almost_eq(params[0], muzzle.global_position, Vector3.ONE * 0.001)
+	assert_gt((muzzle.global_position - player.global_position).length(), 0.6, "tip is well out from the body")
+	var shots := get_children().filter(func(n: Node) -> bool: return n.has_method("setup") and "damage" in n)
+	assert_almost_eq(shots[0].global_position, muzzle.global_position, Vector3.ONE * 0.001)
 
 
 func test_dash_while_swimming_bursts_along_the_wish_direction() -> void:

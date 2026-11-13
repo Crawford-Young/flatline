@@ -2,23 +2,48 @@
 
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 
-[sub_resource type="SphereShape3D" id="Shape_body"]
-radius = 0.5
-
-[sub_resource type="SphereMesh" id="Mesh_body"]
-radius = 0.5
-height = 1.0
+[sub_resource type="CapsuleShape3D" id="Shape_body"]
+radius = 0.4
+height = 1.8
 
 [sub_resource type="StandardMaterial3D" id="Material_body"]
 albedo_color = Color(0.92, 0.93, 0.98, 1)
 roughness = 0.6
 
-[sub_resource type="SphereMesh" id="Mesh_nucleus"]
-radius = 0.22
-height = 0.44
-
 [sub_resource type="StandardMaterial3D" id="Material_nucleus"]
 albedo_color = Color(0.45, 0.4, 0.75, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_visor"]
+albedo_color = Color(0.15, 0.85, 0.9, 1)
+
+[sub_resource type="StandardMaterial3D" id="Material_weapon"]
+albedo_color = Color(0.25, 0.27, 0.32, 1)
+
+[sub_resource type="BoxMesh" id="Mesh_torso"]
+size = Vector3(0.5, 0.6, 0.28)
+
+[sub_resource type="SphereMesh" id="Mesh_head"]
+radius = 0.2
+height = 0.4
+
+[sub_resource type="BoxMesh" id="Mesh_visor"]
+size = Vector3(0.24, 0.07, 0.06)
+
+[sub_resource type="SphereMesh" id="Mesh_core"]
+radius = 0.08
+height = 0.16
+
+[sub_resource type="BoxMesh" id="Mesh_leg"]
+size = Vector3(0.2, 0.8, 0.22)
+
+[sub_resource type="BoxMesh" id="Mesh_arm_left"]
+size = Vector3(0.12, 0.55, 0.12)
+
+[sub_resource type="BoxMesh" id="Mesh_arm_right"]
+size = Vector3(0.12, 0.12, 0.5)
+
+[sub_resource type="BoxMesh" id="Mesh_weapon"]
+size = Vector3(0.1, 0.16, 0.45)
 
 [sub_resource type="SphereShape3D" id="Shape_arm"]
 radius = 0.25
@@ -32,14 +57,58 @@ script = ExtResource("1_player")
 [node name="CollisionShape3D" type="CollisionShape3D" parent="."]
 shape = SubResource("Shape_body")
 
-[node name="Body" type="MeshInstance3D" parent="."]
-mesh = SubResource("Mesh_body")
+[node name="Body" type="Node3D" parent="."]
+
+[node name="Torso" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
+mesh = SubResource("Mesh_torso")
 surface_material_override/0 = SubResource("Material_body")
 
-[node name="Nucleus" type="MeshInstance3D" parent="Body"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.12, -0.32)
-mesh = SubResource("Mesh_nucleus")
+[node name="Head" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.7, 0)
+mesh = SubResource("Mesh_head")
+surface_material_override/0 = SubResource("Material_body")
+
+[node name="Visor" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.72, -0.19)
+mesh = SubResource("Mesh_visor")
+surface_material_override/0 = SubResource("Material_visor")
+
+[node name="Core" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.25, -0.15)
+mesh = SubResource("Mesh_core")
 surface_material_override/0 = SubResource("Material_nucleus")
+
+[node name="LegLeft" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.12, -0.5, 0)
+mesh = SubResource("Mesh_leg")
+surface_material_override/0 = SubResource("Material_body")
+
+[node name="LegRight" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.12, -0.5, 0)
+mesh = SubResource("Mesh_leg")
+surface_material_override/0 = SubResource("Material_body")
+
+[node name="ArmLeft" type="MeshInstance3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.31, 0.15, 0)
+mesh = SubResource("Mesh_arm_left")
+surface_material_override/0 = SubResource("Material_body")
+
+[node name="WeaponArm" type="Node3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 0.4, 0)
+
+[node name="ArmRight" type="MeshInstance3D" parent="Body/WeaponArm"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.25)
+mesh = SubResource("Mesh_arm_right")
+surface_material_override/0 = SubResource("Material_body")
+
+[node name="Weapon" type="MeshInstance3D" parent="Body/WeaponArm"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.7)
+mesh = SubResource("Mesh_weapon")
+surface_material_override/0 = SubResource("Material_weapon")
+
+[node name="Muzzle" type="Marker3D" parent="Body/WeaponArm"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.95)
 
 [node name="CameraPivot" type="Node3D" parent="."]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)

@@ -17,9 +17,12 @@ var dash := Dash.new()
 var wish_dir := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
+var aim_point := Vector3.ZERO  ## world point under the crosshair, refreshed every physics tick
 var _dash_was_down := false
 
 @onready var _body: Node3D = $Body
+@onready var _weapon_arm: Node3D = $Body/WeaponArm
+@onready var _muzzle: Marker3D = $Body/WeaponArm/Muzzle
 @onready var _pivot: Node3D = $CameraPivot
 @onready var _arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
@@ -56,6 +59,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = swim.step(velocity, wish_dir, delta)
 	move_and_slide()
+	_update_aim()
 	weapon.tick(delta)
 	if Input.is_action_pressed(&"fire") and weapon.try_fire():
 		_fire()
@@ -65,7 +69,7 @@ func set_look(new_yaw: float, new_pitch: float) -> void:
 	yaw = new_yaw
 	pitch = new_pitch
 	_pivot.rotation = Vector3(pitch, yaw, 0.0)
-	_body.rotation.y = yaw  # the nucleus marks the facing
+	_body.rotation.y = yaw  # the visor and chest core mark the front
 
 
 ## Dashes along the wish direction, or the full view forward (yaw and pitch) when not swimming.
@@ -78,13 +82,21 @@ func _try_dash() -> void:
 
 
 func _fire() -> void:
-	var view_forward := -_camera.global_basis.z
-	var origin := global_position
-	var direction := SwimControls.aim_direction(origin, _crosshair_point(view_forward), view_forward)
+	var origin := _muzzle.global_position
+	var direction := SwimControls.arm_direction(origin, aim_point, -_camera.global_basis.z)
 	var shot: Node3D = PROJECTILE.instantiate()
 	shot.setup(origin, direction, weapon.projectile_speed, weapon.damage, get_rid())
 	get_parent().add_child(shot)
 	fired.emit(origin, direction)
+
+
+## Refreshes aim_point and points the weapon arm at it (or along the view when it is too close or behind).
+func _update_aim() -> void:
+	var view_forward := -_camera.global_basis.z
+	aim_point = _crosshair_point(view_forward)
+	var direction := SwimControls.arm_direction(_weapon_arm.global_position, aim_point, view_forward)
+	var up := Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP
+	_weapon_arm.global_basis = Basis.looking_at(direction, up)
 
 
 ## World point under the screen-centre crosshair: the camera's forward ray hit, else a far point.
