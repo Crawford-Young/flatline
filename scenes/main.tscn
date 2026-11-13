@@ -3,7 +3,6 @@
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_main"]
 [ext_resource type="PackedScene" path="res://scenes/lung_arena.tscn" id="2_arena"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
-[ext_resource type="PackedScene" path="res://scenes/practice_target.tscn" id="4_target"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -12,16 +11,6 @@ script = ExtResource("1_main")
 
 [node name="Player" parent="." instance=ExtResource("3_player")]
 
-[node name="PracticeTargets" type="Node3D" parent="."]
+[node name="Tissue" type="Node3D" parent="."]
 
-[node name="TargetNear" parent="PracticeTargets" instance=ExtResource("4_target")]
-transform = Transform3D(-0.97524, 0.05581, 0.21397, 0, 0.96763, -0.25238, -0.22113, -0.24613, -0.94367, 2.5, -1.5, -6)
-
-[node name="TargetLeft" parent="PracticeTargets" instance=ExtResource("4_target")]
-transform = Transform3D(-0.92587, 0.00514, -0.3778, 0, 0.99991, 0.01361, 0.37784, 0.01261, -0.92579, -5, 1, -11)
-
-[node name="TargetHigh" parent="PracticeTargets" instance=ExtResource("4_target")]
-transform = Transform3D(-0.97255, -0.0442, 0.22844, 0, 0.9818, 0.18994, -0.23268, 0.18473, -0.95485, 5, 4.5, -16)
-
-[node name="TargetFar" parent="PracticeTargets" instance=ExtResource("4_target")]
-transform = Transform3D(-0.97298, 0.04163, -0.22712, 0, 0.98361, 0.18031, 0.23091, 0.17544, -0.95703, -6, 6, -25)
+[node name="Bacteria" type="Node3D" parent="."]

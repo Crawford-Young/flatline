@@ -105,7 +105,7 @@ func test_a_crowd_held_round_its_target_stays_in_reach() -> void:
 	assert_gt(Bacterium.HOLD_DISTANCE, 0.9, "holds clear of a 0.4 m-radius player capsule side-on")
 
 
-func test_body_is_about_a_metre_and_reads_apart_from_walls_player_and_targets() -> void:
+func test_body_is_about_a_metre_and_reads_apart_from_walls_player_and_tissue() -> void:
 	var mesh := bacterium.get_node("Visual/Cell/Body") as MeshInstance3D
 	var longest := mesh.get_aabb().size[mesh.get_aabb().get_longest_axis_index()]
 	assert_between(longest, 0.8, 1.3, "roughly 1 m across")
@@ -119,10 +119,10 @@ func test_body_is_about_a_metre_and_reads_apart_from_walls_player_and_targets() 
 	var player_body := (player.get_node("Body/Torso") as MeshInstance3D).get_active_material(0) as StandardMaterial3D
 	assert_gt(_colour_gap(albedo, player_body.albedo_color), 0.35, "not the white player")
 	player.free()
-	var target: Node = load("res://scenes/practice_target.tscn").instantiate()
-	var core := (target.get_node("Visual/Core") as MeshInstance3D).get_active_material(0) as StandardMaterial3D
-	assert_gt(_colour_gap(albedo, core.albedo_color), 0.35, "not an orange practice target")
-	target.free()
+	var tissue: Node = load("res://scenes/tissue.tscn").instantiate()
+	var dome := (tissue.get_node("Visual") as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+	assert_gt(_colour_gap(albedo, dome.albedo_color), 0.35, "not the red tissue it eats")
+	tissue.free()
 
 
 func test_idle_without_a_target() -> void:
