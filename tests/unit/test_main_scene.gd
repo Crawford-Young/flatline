@@ -1,17 +1,80 @@
 extends GutTest
+## Main scene and its run loop. The loop rules themselves (waves, oxygen, targeting, the run's end)
+## are pinned in their logic tests; these check main wires them up. Loop tests hand-tick main with
+## its own physics processing off and never assert positions from hand ticks; placement tests read
+## the real physics space after CSG collision is built.
 
 const MAIN := preload("res://scenes/main.tscn")
+const BACTERIUM := preload("res://scenes/bacterium.tscn")
+const WORLD_LAYER := 1
+const BACTERIUM_RADIUS := 0.5  ## bacterium.tscn collision sphere
+const NEVER := 100000.0  ## s; an initial delay no test reaches
 
 var main: Node3D
+var tick := 1.0 / 60.0
 
 
 func before_each() -> void:
+	tick = 1.0 / Engine.physics_ticks_per_second
 	main = MAIN.instantiate()
 	add_child_autofree(main)
 
 
 func after_each() -> void:
 	Input.action_release(&"fire")
+
+
+func _player() -> Player:
+	return main.get_node("Player")
+
+
+func _tissues() -> Array[Tissue]:
+	var out: Array[Tissue] = []
+	for n in main.get_node("Tissue").get_children():
+		if n is Tissue:
+			out.append(n)
+	return out
+
+
+func _bacteria() -> Array[Bacterium]:
+	var out: Array[Bacterium] = []
+	for n in main.get_node("Bacteria").get_children():
+		if n is Bacterium and not n.is_queued_for_deletion():
+			out.append(n)
+	return out
+
+
+## Hand-ticks the loop: main's own physics processing is off so only these ticks drive it.
+func _hand_tick(n: int) -> void:
+	main.set_physics_process(false)
+	for i in n:
+		main._physics_process(tick)
+
+
+## Starts wave 1 at the next tick instead of after the initial delay.
+func _start_waves_now() -> void:
+	main.wave_director.initial_delay = 0.0
+	main.wave_director.reset()
+
+
+func _hold_waves() -> void:
+	main.wave_director.initial_delay = NEVER
+	main.wave_director.reset()
+
+
+func _clear_of_world(at: Vector3, radius: float) -> bool:
+	var sphere := SphereShape3D.new()
+	sphere.radius = radius
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = sphere
+	query.transform = Transform3D(Basis.IDENTITY, at)
+	query.collision_mask = WORLD_LAYER
+	return main.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
+
+
+func _world_ray(from: Vector3, to: Vector3) -> Dictionary:
+	var query := PhysicsRayQueryParameters3D.create(from, to, WORLD_LAYER)
+	return main.get_world_3d().direct_space_state.intersect_ray(query)
 
 
 func test_main_is_the_project_main_scene() -> void:
@@ -26,12 +89,11 @@ func test_ready_runs_clean_with_arena_and_player() -> void:
 
 func test_player_spawns_at_the_arena_spawn() -> void:
 	var spawn: Marker3D = main.get_node("LungArena/PlayerSpawn")
-	var player: Player = main.get_node("Player")
-	assert_almost_eq(player.global_position, spawn.global_position, Vector3.ONE * 0.0001)
+	assert_almost_eq(_player().global_position, spawn.global_position, Vector3.ONE * 0.0001)
 
 
 func test_player_capsule_spawns_clear_of_the_arena() -> void:
-	var player: Player = main.get_node("Player")
+	var player := _player()
 	await wait_physics_frames(2)
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = (player.get_node("CollisionShape3D") as CollisionShape3D).shape
@@ -41,85 +103,270 @@ func test_player_capsule_spawns_clear_of_the_arena() -> void:
 	assert_eq(main.get_world_3d().direct_space_state.intersect_shape(query, 8).size(), 0, "no world geometry inside the capsule at spawn")
 
 
-func _targets() -> Array[Node]:
-	return main.find_children("*", "StaticBody3D", true, false).filter(
-		func(n: Node) -> bool: return n.has_method("apply_damage"))
+func test_player_holds_still_inside_the_arena_without_input() -> void:
+	_hold_waves()
+	var player := _player()
+	var start := player.global_position
+	await wait_physics_frames(30)
+	assert_almost_eq(player.global_position, start, Vector3.ONE * 0.001)
 
+
+# --- tissue ---------------------------------------------------------------------------------
+
+func test_twelve_tissue_units_each_feed_one_unit_of_mains_field() -> void:
+	var tissues := _tissues()
+	assert_eq(tissues.size(), 12)
+	assert_eq(main.tissue_field.unit_count(), 12)
+	var seen := {}
+	for t in tissues:
+		assert_eq(t.field, main.tissue_field, "%s feeds main's field" % t.name)
+		seen[t.index] = true
+	assert_eq(seen.size(), 12, "one node per unit")
+
+
+func test_tissue_is_spread_over_the_whole_wall() -> void:
+	var centre: Vector3 = main.get_node("LungArena/PlayerSpawn").global_position
+	var sum := Vector3.ZERO
+	var nearest_pair := INF
+	var tissues := _tissues()
+	for t in tissues:
+		var out := t.global_position - centre
+		assert_between(out.length(), 28.0, 30.5, "%s is on the 30 m chamber wall" % t.name)
+		sum += out.normalized()
+		for other in tissues:
+			if other != t:
+				nearest_pair = minf(nearest_pair, out.angle_to(other.global_position - centre))
+	assert_lt(sum.length() / tissues.size(), 0.1, "no side of the chamber favoured")
+	assert_gt(rad_to_deg(nearest_pair), 40.0, "no two units crowded together")
+
+
+func test_every_bite_point_is_open_chamber_space_a_bacterium_can_reach() -> void:
+	await wait_physics_frames(4)  # CSG collision is built deferred
+	var centre: Vector3 = main.get_node("LungArena/PlayerSpawn").global_position
+	var tissues := _tissues()
+	assert_eq(tissues.size(), 12, "checked every unit")
+	for t in tissues:
+		var bite := t.bite_point()
+		assert_true(_clear_of_world(bite, BACTERIUM_RADIUS), "a bacterium fits at %s's bite point" % t.name)
+		assert_true(_world_ray(centre, bite).is_empty(), "%s's bite point is in straight sight of the centre" % t.name)
+		var outward := (bite - centre).normalized()
+		var wall := _world_ray(bite, bite + outward * 5.0)
+		assert_false(wall.is_empty(), "%s sits on a wall" % t.name)
+		if not wall.is_empty():
+			assert_lt(bite.distance_to(wall.position), Bacterium.ATTACK_REACH,
+				"%s's bite point is just off the wall, not floating in a pocket" % t.name)
+		assert_lt(bite.distance_to(t.global_position), Bacterium.ATTACK_REACH, "and is next to its dome")
+
+
+func test_tissue_has_no_collision_so_spawn_rays_and_the_camera_are_unchanged() -> void:
+	for t in _tissues():
+		assert_eq(t.find_children("*", "CollisionObject3D", true, false).size(), 0, "%s has no body" % t.name)
+
+
+# --- waves ----------------------------------------------------------------------------------
+
+func test_spawn_points_are_open_space() -> void:
+	await wait_physics_frames(4)
+	var points: Array[Vector3] = main.spawn_points()
+	assert_gt(points.size(), 8)
+	for p in points:
+		assert_true(_clear_of_world(p, BACTERIUM_RADIUS * 2.0), "spawn point %s is clear of geometry" % p)
+
+
+func test_nothing_spawns_before_the_first_wave() -> void:
+	_hand_tick(10)
+	assert_eq(_bacteria().size(), 0)
+
+
+func test_a_wave_spawns_bacteria_apart_and_away_from_the_player() -> void:
+	_start_waves_now()
+	var wave_size: int = main.wave_director.enemies_in_wave(1)
+	_hand_tick(ceili(main.wave_director.spawn_interval * (wave_size - 1) / tick) + 2)
+	var bacteria := _bacteria()
+	assert_eq(bacteria.size(), wave_size, "the whole first wave")
+	assert_eq(main.wave_number(), 1)
+	var points: Array[Vector3] = main.spawn_points()
+	for i in bacteria.size():
+		var b := bacteria[i]
+		var on_a_point := false
+		for p in points:
+			on_a_point = on_a_point or b.global_position.distance_to(p) < 0.001
+		assert_true(on_a_point, "%s appeared at a spawn point" % b.name)
+		assert_gt(b.global_position.distance_to(_player().global_position), 8.0, "not on top of the player")
+		for j in range(i + 1, bacteria.size()):
+			assert_gt(b.global_position.distance_to(bacteria[j].global_position), 1.0, "never two at one point")
+
+
+func test_a_spawn_waits_while_every_point_is_occupied() -> void:
+	_start_waves_now()
+	for p: Vector3 in main.spawn_points():
+		var blocker: Bacterium = BACTERIUM.instantiate()
+		blocker.position = p
+		main.get_node("Bacteria").add_child(blocker)
+		blocker.set_physics_process(false)
+	_hand_tick(1)
+	assert_eq(_bacteria().size(), main.spawn_points().size(), "nothing spawned on top of the blockers")
+
+
+func test_a_kill_counts_and_tells_the_wave_director() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var bacteria := _bacteria()
+	assert_eq(bacteria.size(), 1)
+	if bacteria.is_empty():
+		return
+	var alive_before: int = main.wave_director.enemies_alive
+	bacteria[0].apply_damage(Bacterium.MAX_HEALTH)
+	assert_eq(main.run_state.kills, 1)
+	assert_eq(main.wave_director.enemies_alive, alive_before - 1)
+
+
+# --- targeting ------------------------------------------------------------------------------
+
+func test_a_far_bacterium_goes_for_the_nearest_living_tissue() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	_hand_tick(1)
+	assert_true(b.has_target())
+	assert_true(b.victim is Tissue, "outside aggro range it attacks tissue")
+	var nearest := INF
+	for t in _tissues():
+		nearest = minf(nearest, b.global_position.distance_to(t.bite_point()))
+	var victim := b.victim as Tissue
+	assert_almost_eq(b.target_position, victim.bite_point(), Vector3.ONE * 0.0001, "it swims to the bite point")
+	assert_almost_eq(b.global_position.distance_to(b.target_position), nearest, 0.0001, "of the nearest unit")
+
+
+func test_dead_tissue_is_never_a_target() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	_hand_tick(1)
+	var first := b.victim as Tissue
+	first.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	_hand_tick(1)
+	assert_ne(b.victim, first, "it moves on from a dead unit")
+	assert_true((b.victim as Tissue).is_alive())
+
+
+func test_a_bacterium_in_aggro_range_goes_for_the_player() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	var player := _player()
+	player.global_position = b.global_position + Vector3(0, 0, main.AGGRO_RADIUS - 1.0)
+	_hand_tick(1)
+	assert_eq(b.victim, player)
+	assert_almost_eq(b.target_position, player.global_position, Vector3.ONE * 0.0001)
+	assert_eq(main.AGGRO_RADIUS, 8.0)
+
+
+func test_with_all_tissue_dead_bacteria_hunt_the_player() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	for t in _tissues():
+		t.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	_hand_tick(1)
+	assert_eq(_bacteria()[0].victim, _player())
+
+
+# --- oxygen and the run's end ---------------------------------------------------------------
+
+func test_hud_accessors_read_the_loop() -> void:
+	_hold_waves()
+	_hand_tick(30)
+	assert_almost_eq(main.elapsed_time(), 30 * tick, 0.0001)
+	assert_eq(main.player_health(), Player.MAX_HEALTH)
+	assert_eq(main.oxygen_level(), Oxygen.MAX_LEVEL)
+	assert_eq(main.wave_number(), 0)
+	_player().apply_damage(10.0)
+	assert_eq(main.player_health(), Player.MAX_HEALTH - 10.0)
+
+
+func test_oxygen_falls_as_tissue_dies() -> void:
+	_hold_waves()
+	var tissues := _tissues()
+	for i in tissues.size() / 2:
+		tissues[i].apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	_hand_tick(60)
+	assert_lt(main.oxygen_level(), Oxygen.MAX_LEVEL, "half the tissue cannot keep the blood oxygenated")
+
+
+func test_player_death_ends_the_run_once_with_the_survival_time() -> void:
+	_start_waves_now()
+	watch_signals(main)
+	_hand_tick(30)
+	_player().apply_damage(Player.MAX_HEALTH)
+	assert_signal_emitted(main, "run_ended")
+	var params: Array = get_signal_parameters(main, "run_ended")
+	if params.size() == 2:
+		assert_eq(params[0], RunState.EndReason.PLAYER_DEAD, "the reason")
+		assert_almost_eq(float(params[1]), 30 * tick, 0.0001, "the survival time")
+	assert_true(main.run_state.is_ended())
+	main.oxygen.level = 0.0
+	_hand_tick(5)
+	assert_signal_emit_count(main, "run_ended", 1, "the first end wins")
+	assert_eq(main.run_state.end_reason, RunState.EndReason.PLAYER_DEAD)
+	assert_almost_eq(main.elapsed_time(), 30 * tick, 0.0001, "the clock stopped")
+
+
+func test_hypoxia_ends_the_run() -> void:
+	_hold_waves()
+	watch_signals(main)
+	for t in _tissues():
+		t.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	main.oxygen.level = 0.01
+	_hand_tick(2)
+	assert_signal_emitted(main, "run_ended")
+	assert_eq(main.run_state.end_reason, RunState.EndReason.HYPOXIA)
+	assert_signal_emit_count(main, "run_ended", 1)
+
+
+func test_after_the_end_nothing_spawns_bites_or_moves() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	_hand_tick(1)
+	assert_true(b.has_target())
+	_player().apply_damage(Player.MAX_HEALTH)
+	assert_false(b.has_target(), "bacteria stop attacking")
+	_hand_tick(ceili(main.wave_director.spawn_interval * 3 / tick))
+	assert_eq(_bacteria().size(), 1, "spawning stopped")
+	assert_false(b.has_target(), "and stay stopped")
+	assert_false(_player().is_physics_processing(), "the player stops responding")
+	assert_false(_player().is_processing_unhandled_input(), "to the mouse too")
+	assert_false(main.get_tree().paused, "the tree keeps running for the ride probe")
+
+
+# --- shooting -------------------------------------------------------------------------------
 
 func _spawn_camera() -> Camera3D:
 	return main.get_node("Player/CameraPivot/SpringArm3D/CameraMount/Camera3D")
 
 
-func _first_hit(from: Vector3, to: Vector3) -> Dictionary:
-	var player: Player = main.get_node("Player")
-	var query := PhysicsRayQueryParameters3D.create(from, to, Player.AIM_MASK, [player.get_rid()])
-	return main.get_world_3d().direct_space_state.intersect_ray(query)
-
-
-func test_practice_targets_are_in_the_spawn_view_in_clear_sight() -> void:
-	await wait_physics_frames(4)  # CSG collision is built deferred
-	var targets := _targets()
-	assert_gte(targets.size(), 3, "a few practice targets")
-	var camera := _spawn_camera()
-	for target: Node3D in targets:
-		assert_true(camera.is_position_in_frustum(target.global_position), "%s is on screen at spawn" % target.name)
-		var hit := _first_hit(camera.global_position, target.global_position)
-		assert_eq(hit.get("collider"), target, "nothing hides %s from the spawn view" % target.name)
-
-
-func test_practice_targets_spread_over_ranges_and_directions() -> void:
-	await wait_physics_frames(2)
-	var camera := _spawn_camera()
-	var nearest := INF
-	var farthest := 0.0
-	var left := 0
-	var right := 0
-	for target: Node3D in _targets():
-		var local := camera.global_transform.affine_inverse() * target.global_position
-		nearest = minf(nearest, local.length())
-		farthest = maxf(farthest, local.length())
-		if local.x < -1.0:
-			left += 1
-		elif local.x > 1.0:
-			right += 1
-	assert_lt(nearest, 12.0, "one close target")
-	assert_gt(farthest, 20.0, "one far target")
-	assert_gt(left, 0, "some left of the crosshair")
-	assert_gt(right, 0, "some right of the crosshair")
-
-
-func test_practice_targets_block_shots_and_the_crosshair_ray() -> void:
-	for target: CollisionObject3D in _targets():
-		assert_ne(target.collision_layer & Player.AIM_MASK, 0, "%s stops the crosshair ray" % target.name)
-		assert_eq(target.collision_layer, 1, "%s is static world geometry (layer 1)" % target.name)
-
-
-func test_shooting_a_target_from_the_spawn_damages_it_and_shows_the_hit_marker() -> void:
+func test_shooting_a_bacterium_from_the_spawn_damages_it_and_shows_the_hit_marker() -> void:
+	_hold_waves()
 	await wait_physics_frames(4)
-	var player: Player = main.get_node("Player")
-	var targets := _targets()
-	assert_gt(targets.size(), 0)
-	if targets.is_empty():
-		return
-	var target: Node3D = targets[0]
+	var player := _player()
 	var camera := _spawn_camera()
+	var target: Bacterium = BACTERIUM.instantiate()
+	target.position = camera.global_position + Vector3(1.5, -0.5, -9.0)
+	main.get_node("Bacteria").add_child(target)  # not spawned by the loop, so it is never steered
+	await wait_physics_frames(2)
+	var aim_query := PhysicsRayQueryParameters3D.create(camera.global_position, target.global_position,
+		Player.AIM_MASK, [player.get_rid()])
+	assert_eq(main.get_world_3d().direct_space_state.intersect_ray(aim_query).get("collider"), target,
+		"nothing hides it from the spawn view")
 	# The camera sits off the pivot, so re-aim from where the look put it until it settles.
 	for i in 4:
 		var dir := (target.global_position - camera.global_position).normalized()
 		player.set_look(atan2(-dir.x, -dir.z), asin(dir.y))
 		await wait_physics_frames(2)
-	assert_lt(player.aim_point.distance_to(target.global_position), 1.0, "the crosshair is on the target")
+	assert_lt(player.aim_point.distance_to(target.global_position), 1.0, "the crosshair is on it")
 	var marker: Control = player.get_node("Hud/HitMarker")
 	Input.action_press(&"fire")
-	await wait_until(func() -> bool: return int(target.get("hits")) > 0, 3.0)
+	await wait_until(func() -> bool: return target.health.current < Bacterium.MAX_HEALTH, 3.0)
 	Input.action_release(&"fire")
-	assert_gt(int(target.get("hits")), 0, "the target took the shot")
-	assert_true(is_instance_valid(target) and not target.is_queued_for_deletion(), "and is still there")
+	assert_lt(target.health.current, Bacterium.MAX_HEALTH, "the shot hurt it")
 	assert_true(marker.visible, "the HUD confirmed the hit")
-
-
-func test_player_holds_still_inside_the_arena_without_input() -> void:
-	var player: Player = main.get_node("Player")
-	var start := player.global_position
-	await wait_physics_frames(30)
-	assert_almost_eq(player.global_position, start, Vector3.ONE * 0.001)
