@@ -6,6 +6,11 @@ const PLAYER := preload("res://scenes/player.tscn")
 const MOVE_ACTIONS: Array[StringName] = [
 	&"swim_forward", &"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down", &"fire", &"dash"]
 const EPS := 0.0001
+const DUMMY := preload("res://tests/unit/support/damage_dummy.gd")
+const MOUNT := "CameraPivot/SpringArm3D/CameraMount"
+const CAMERA := "CameraPivot/SpringArm3D/CameraMount/Camera3D"
+const FLASH := "Body/WeaponArm/Muzzle/MuzzleFlash"
+const MARKER := "Hud/HitMarker"
 
 var player: Player
 var tick := 1.0 / 60.0
@@ -33,7 +38,7 @@ func _ticks(n: int) -> void:
 
 
 func test_ready_runs_clean_with_a_current_camera() -> void:
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var camera: Camera3D = player.get_node(CAMERA)
 	assert_true(camera.current)
 	assert_push_warning_count(0)
 
@@ -48,7 +53,7 @@ func test_crosshair_sits_at_screen_centre() -> void:
 
 
 func test_camera_is_over_the_right_shoulder_at_any_view() -> void:
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var camera: Camera3D = player.get_node(CAMERA)
 	for look in [Vector2(0.0, 0.0), Vector2(1.2, 0.0), Vector2(-2.5, 0.4), Vector2(3.0, -0.6)]:
 		player.set_look(look.x, look.y)
 		await wait_physics_frames(3)
@@ -62,7 +67,7 @@ func test_camera_is_over_the_right_shoulder_at_any_view() -> void:
 
 func test_body_projects_left_of_the_crosshair() -> void:
 	await wait_physics_frames(3)
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var camera: Camera3D = player.get_node(CAMERA)
 	var width := camera.get_viewport().get_visible_rect().size.x
 	var centre := width * 0.5
 	player._update_aim()
@@ -82,7 +87,7 @@ func test_shoulder_offset_shrinks_against_a_wall_on_the_right() -> void:
 	add_child_autofree(wall)
 	wall.global_position = Vector3(0.6, 0.0, 0.0)  # face at x 0.5, inside the full 0.55 shoulder reach
 	var arm: SpringArm3D = player.get_node("CameraPivot/SpringArm3D")
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	var camera: Camera3D = player.get_node(CAMERA)
 	await wait_physics_frames(2)
 	player.update_shoulder()
 	assert_lt(arm.position.x, 0.3, "arm origin pulled back from the wall")
@@ -215,8 +220,8 @@ func test_shot_aims_at_the_point_under_the_crosshair() -> void:
 	# It leaves from the muzzle (right of and ahead of the cell) toward that point.
 	_wall_ahead()
 	await wait_physics_frames(3)
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
-	var crosshair_point := Vector3(camera.global_position.x, camera.global_position.y, -20.0)
+	var mount: Node3D = player.get_node(MOUNT)  # the unkicked view: the aim reads it
+	var crosshair_point := Vector3(mount.global_position.x, mount.global_position.y, -20.0)
 	watch_signals(player)
 	Input.action_press(&"fire")
 	_ticks(1)
@@ -227,8 +232,10 @@ func test_shot_aims_at_the_point_under_the_crosshair() -> void:
 	assert_gt(direction.y, 0.01, "not along the body's facing")
 
 
-func _wall_ahead() -> void:
+func _wall_ahead(script: Script = null) -> StaticBody3D:
 	var wall := StaticBody3D.new()
+	if script:
+		wall.set_script(script)
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
 	box.size = Vector3(40, 40, 1)
@@ -236,6 +243,157 @@ func _wall_ahead() -> void:
 	wall.add_child(shape)
 	wall.position = Vector3(0, 0, -20.5)
 	add_child_autofree(wall)
+	return wall
+
+
+func _shots() -> Array:
+	return get_children().filter(func(n: Node) -> bool: return n.has_method("setup") and "damage" in n)
+
+
+func test_camera_rides_an_unkicked_mount_at_the_arm_end() -> void:
+	var mount: Node3D = player.get_node_or_null(MOUNT)
+	assert_not_null(mount, "the aim reference sits between the spring arm and the camera")
+	if mount == null:
+		return
+	var camera: Camera3D = player.get_node(CAMERA)
+	assert_eq(camera.get_parent(), mount)
+	await wait_physics_frames(3)
+	assert_almost_eq(camera.global_position, mount.global_position, Vector3.ONE * EPS, "same origin: the view did not move")
+	assert_almost_eq(camera.global_basis.z, mount.global_basis.z, Vector3.ONE * EPS, "at rest the camera looks where the mount does")
+
+
+func test_firing_kicks_the_view_up_without_moving_the_camera_or_the_look() -> void:
+	player.set_look(0.4, 0.2)
+	await wait_physics_frames(3)
+	var mount: Node3D = player.get_node(MOUNT)
+	var camera: Camera3D = player.get_node(CAMERA)
+	var pivot: Node3D = player.get_node("CameraPivot")
+	var pivot_rotation := pivot.rotation
+	Input.action_press(&"fire")
+	_ticks(1)
+	var forward := -camera.global_basis.z
+	var rest_forward := -mount.global_basis.z
+	assert_gt(player.camera_kick.angle, 0.0, "the shot kicked")
+	assert_almost_eq(forward.angle_to(rest_forward), player.camera_kick.angle, EPS, "the camera shows the kick")
+	assert_gt(forward.dot(mount.global_basis.y), 0.0, "upward")
+	assert_almost_eq(camera.global_position, mount.global_position, Vector3.ONE * EPS, "a pure rotation about the lens")
+	assert_eq(player.yaw, 0.4, "yaw untouched by the kick")
+	assert_eq(player.pitch, 0.2, "pitch untouched by the kick")
+	assert_almost_eq(pivot.rotation, pivot_rotation, Vector3.ONE * EPS)
+
+
+func test_kick_at_its_peak_leaves_aim_point_and_fire_direction_unkicked() -> void:
+	_wall_ahead()
+	player.set_look(0.3, 0.1)
+	await wait_physics_frames(3)
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	var mount: Node3D = player.get_node(MOUNT)
+	var camera: Camera3D = player.get_node(CAMERA)
+	watch_signals(player)
+	Input.action_press(&"fire")
+	_ticks(1)  # first shot: the view was at rest when it was aimed
+	var rest_aim := player.aim_point
+	var rest_direction: Vector3 = get_signal_parameters(player, "fired", 0)[1]
+	var rest_arm_forward := -arm.global_basis.z
+	for i in 20:
+		player.camera_kick.kick()
+	player._process(0.0)  # show the peak on the camera without decaying it
+	var peak := player.camera_kick.max_angle
+	assert_gt(peak, 0.0)
+	assert_almost_eq((-camera.global_basis.z).angle_to(-mount.global_basis.z), peak, EPS, "the camera is at the peak kick")
+	player.weapon = Weapon.new()  # ready to fire again at once
+	_ticks(1)
+	assert_signal_emit_count(player, "fired", 2)
+	assert_almost_eq(player.camera_kick.angle, peak, EPS, "still at the peak when the second shot was aimed")
+	assert_almost_eq(player.aim_point, rest_aim, Vector3.ONE * EPS, "aim point ignores the kick")
+	assert_almost_eq(get_signal_parameters(player, "fired", 1)[1], rest_direction, Vector3.ONE * EPS, "fire direction ignores the kick")
+	assert_almost_eq(-arm.global_basis.z, rest_arm_forward, Vector3.ONE * EPS, "weapon arm ignores the kick")
+	assert_eq(player.yaw, 0.3)
+	assert_eq(player.pitch, 0.1)
+
+
+func test_kick_recovers_to_rest() -> void:
+	Input.action_press(&"fire")
+	_ticks(1)
+	Input.action_release(&"fire")
+	assert_gt(player.camera_kick.angle, 0.0)
+	await wait_seconds(1.0)
+	var mount: Node3D = player.get_node(MOUNT)
+	var camera: Camera3D = player.get_node(CAMERA)
+	assert_eq(player.camera_kick.angle, 0.0, "back to rest")
+	assert_almost_eq(camera.global_basis.z, mount.global_basis.z, Vector3.ONE * EPS, "the camera looks along the aim again")
+
+
+func test_each_shot_flashes_the_muzzle_then_it_goes_out() -> void:
+	var flash: Node3D = player.get_node_or_null(FLASH)
+	assert_not_null(flash, "a muzzle flash at the weapon tip")
+	if flash == null:
+		return
+	assert_false(flash.visible, "dark before the first shot")
+	Input.action_press(&"fire")
+	_ticks(1)
+	Input.action_release(&"fire")
+	assert_true(flash.visible, "lit on the shot")
+	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+	assert_lt(flash.global_position.distance_to(muzzle.global_position), 0.3, "at the muzzle")
+	var lights := flash.find_children("*", "OmniLight3D", true, false)
+	assert_eq(lights.size(), 1, "one short-range light")
+	assert_gt((lights[0] as OmniLight3D).light_energy, 0.0)
+	assert_false((lights[0] as OmniLight3D).shadow_enabled, "cheap: no shadow")
+	var meshes := flash.find_children("*", "MeshInstance3D", true, false)
+	assert_gt(meshes.size(), 0)
+	for mesh: MeshInstance3D in meshes:
+		var material := mesh.get_active_material(0) as BaseMaterial3D
+		assert_eq(material.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED, "%s is unshaded" % mesh.name)
+		assert_eq(mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+	await wait_seconds(0.5)
+	assert_false(flash.visible, "short-lived")
+
+
+func test_hit_marker_is_centred_hidden_and_ignores_the_mouse() -> void:
+	var marker: Control = player.get_node_or_null(MARKER)
+	assert_not_null(marker, "a hit marker on the HUD")
+	if marker == null:
+		return
+	assert_false(marker.visible)
+	assert_eq(marker.anchor_left, 0.5)
+	assert_eq(marker.anchor_right, 0.5)
+	assert_eq(marker.anchor_top, 0.5)
+	assert_eq(marker.anchor_bottom, 0.5)
+	assert_eq(marker.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+	assert_gt(marker.get_index(), player.get_node("Hud/Crosshair").get_index(), "drawn over the crosshair")
+
+
+func test_hit_marker_shows_briefly_when_a_shot_damages_something() -> void:
+	var dummy := _wall_ahead(DUMMY)
+	await wait_physics_frames(3)
+	var marker: Control = player.get_node_or_null(MARKER)
+	assert_not_null(marker)
+	if marker == null:
+		return
+	Input.action_press(&"fire")
+	_ticks(1)
+	Input.action_release(&"fire")
+	assert_false(marker.visible, "the shot is still in flight")
+	await wait_until(func() -> bool: return marker.visible, 3.0)
+	assert_true(marker.visible, "a damaging hit shows the marker")
+	assert_eq(dummy.received.size(), 1)
+	await wait_seconds(1.0)
+	assert_false(marker.visible, "and it clears again")
+
+
+func test_hit_marker_stays_hidden_when_a_shot_hits_a_plain_wall() -> void:
+	_wall_ahead()
+	await wait_physics_frames(3)
+	Input.action_press(&"fire")
+	_ticks(1)
+	Input.action_release(&"fire")
+	var shots := _shots()  # captured as an Array: a lambda capturing the freed shot itself errors
+	assert_eq(shots.size(), 1)
+	await wait_until(func() -> bool: return not is_instance_valid(shots[0]), 3.0)
+	assert_false(is_instance_valid(shots[0]), "the shot ended on the wall")
+	var marker: Control = player.get_node_or_null(MARKER)
+	assert_true(marker != null and not marker.visible, "no marker for a wall")
 
 
 func test_body_is_a_humanoid_stand_in_about_1_8_m_tall() -> void:
@@ -269,8 +427,8 @@ func test_visor_is_in_front_of_the_body_along_the_view_forward() -> void:
 func test_weapon_arm_points_at_the_wall_point_under_the_crosshair() -> void:
 	_wall_ahead()
 	await wait_physics_frames(3)
-	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
-	var crosshair_point := Vector3(camera.global_position.x, camera.global_position.y, -20.0)
+	var mount: Node3D = player.get_node(MOUNT)  # the unkicked view: the aim reads it
+	var crosshair_point := Vector3(mount.global_position.x, mount.global_position.y, -20.0)
 	_ticks(1)
 	assert_almost_eq(player.aim_point, crosshair_point, Vector3.ONE * 0.01)
 	var arm: Node3D = player.get_node("Body/WeaponArm")
@@ -285,7 +443,7 @@ func test_weapon_arm_follows_the_aim_when_looking_up_and_around() -> void:
 	player.set_look(0.0, 1.2)
 	_ticks(1)
 	var arm: Node3D = player.get_node("Body/WeaponArm")
-	var wanted := SwimControls.arm_direction(arm.global_position, player.aim_point, -player.get_node("CameraPivot/SpringArm3D/Camera3D").global_basis.z)
+	var wanted := SwimControls.arm_direction(arm.global_position, player.aim_point, -(player.get_node(MOUNT) as Node3D).global_basis.z)
 	assert_lt((-arm.global_basis.z).angle_to(wanted), deg_to_rad(1.0))
 
 

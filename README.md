@@ -27,9 +27,11 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 | A / D | Strafe left / right (horizontal) |
 | Space / Ctrl | Swim up / down (world vertical) |
 | Left Shift | Dash: a 0.15 s burst at 24 m/s along the swim direction (view forward, pitch included, when not swimming); 1.5 s cooldown from each dash start; hold does not repeat |
-| Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair |
+| Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair. Each shot flashes the muzzle and kicks the view up slightly (visual only: the aim does not move); a hit marker shows around the crosshair when a shot damages something |
 | Esc | Release the cursor; click to recapture |
 
-Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 100.0 m/s², `braking` 120.0 m/s²; dash `speed` 24.0 m/s, `duration` 0.15 s, `cooldown` 1.5 s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s.
+Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 100.0 m/s², `braking` 120.0 m/s²; dash `speed` 24.0 m/s, `duration` 0.15 s, `cooldown` 1.5 s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s; camera kick (`CameraKick`) `KICK_ANGLE` 1.0° per shot, `MAX_ANGLE` 3.0°, `RECOVERY_RATE` 18.0 /s (90% recovered in 0.128 s). Shot feedback timings: muzzle flash `MuzzleFlash.DURATION` 0.06 s (light energy 3.0, range 4 m), hit marker `HitMarker.DURATION` 0.18 s, target reaction `PracticeTarget.REACTION_TIME` 0.15 s (1.25x swell, emission 2.5).
+
+Four static practice targets (`scenes/practice_target.tscn`, world layer 1) stand in view of the spawn at about 9, 15, 19 and 29 m; each flashes and swells when hit and is never destroyed.
 
 After adding a `class_name` script, run `godot --headless --editor --quit --path .` once so headless GUT sees it.
