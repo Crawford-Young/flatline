@@ -7,6 +7,7 @@ const MOVE_ACTIONS: Array[StringName] = [
 	&"swim_forward", &"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down", &"fire", &"dash"]
 const EPS := 0.0001
 const DUMMY := preload("res://tests/unit/support/damage_dummy.gd")
+const BACTERIUM := preload("res://scenes/bacterium.tscn")
 const MOUNT := "CameraPivot/SpringArm3D/CameraMount"
 const CAMERA := "CameraPivot/SpringArm3D/CameraMount/Camera3D"
 const FLASH := "Body/WeaponArm/Muzzle/MuzzleFlash"
@@ -548,3 +549,64 @@ func test_shot_with_nothing_under_the_crosshair_flies_along_the_view() -> void:
 	_ticks(1)
 	var direction: Vector3 = get_signal_parameters(player, "fired")[1]
 	assert_almost_eq(direction, Vector3(0, 0, -1), Vector3.ONE * 0.01)
+
+
+func _still_bacterium(at: Vector3) -> Bacterium:
+	var b: Bacterium = BACTERIUM.instantiate()
+	b.position = at
+	add_child_autofree(b)
+	b.set_physics_process(false)
+	return b
+
+
+func test_starts_at_full_health() -> void:
+	assert_eq(Player.MAX_HEALTH, 100.0)
+	assert_eq(player.health.max_health, Player.MAX_HEALTH)
+	assert_eq(player.health.current, Player.MAX_HEALTH)
+
+
+func test_damage_lowers_health_without_dying() -> void:
+	watch_signals(player)
+	player.apply_damage(30.0)
+	assert_eq(player.health.current, 70.0)
+	assert_signal_emit_count(player, "died", 0)
+
+
+func test_the_killing_blow_emits_died_once() -> void:
+	watch_signals(player)
+	player.apply_damage(60.0)
+	player.apply_damage(60.0)
+	assert_eq(player.health.current, 0.0)
+	assert_signal_emit_count(player, "died", 1)
+	player.apply_damage(10.0)
+	assert_signal_emit_count(player, "died", 1, "only once")
+
+
+func test_a_bacterium_in_reach_bites_the_player() -> void:
+	var b := _still_bacterium(Vector3(0, 0, -1.0))
+	b.set_target(player.global_position, player)
+	b._physics_process(tick)
+	assert_eq(player.health.current, Player.MAX_HEALTH - Bacterium.ATTACK_DAMAGE)
+
+
+func test_camera_arm_and_shoulder_ray_ignore_enemies() -> void:
+	var arm: SpringArm3D = player.get_node("CameraPivot/SpringArm3D")
+	assert_eq(arm.collision_mask & Bacterium.COLLISION_LAYER, 0, "the arm's mask leaves out the enemy layer")
+	# One bacterium right on the camera line behind the shoulder, one just right of the pivot.
+	_still_bacterium(Vector3(0.55, 0.8, 1.5))
+	_still_bacterium(Vector3(0.6, 0.8, 0.0))
+	await wait_physics_frames(3)
+	player.update_shoulder()
+	assert_almost_eq(arm.position.x, 0.55, 0.001, "the shoulder offset is not pulled in by an enemy")
+	await wait_physics_frames(2)
+	assert_almost_eq(arm.get_hit_length(), arm.spring_length, 0.01, "the arm does not shorten for an enemy")
+
+
+func test_crosshair_ray_lands_on_an_enemy() -> void:
+	assert_ne(Player.AIM_MASK & Bacterium.COLLISION_LAYER, 0)
+	await wait_physics_frames(3)
+	var mount: Node3D = player.get_node(MOUNT)
+	_still_bacterium(Vector3(mount.global_position.x, mount.global_position.y, -10.0))
+	await wait_physics_frames(2)
+	_ticks(1)
+	assert_almost_eq(player.aim_point.z, -9.5, 0.05, "on the bacterium's near surface, not the far point")

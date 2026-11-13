@@ -4,16 +4,20 @@ extends CharacterBody3D
 ## SwimMotion (or Dash while a dash is active) own the velocity; fires Weapon-gated projectiles at the point under the crosshair.
 ## Every shot flashes the muzzle and kicks the view; a shot that damages something shows the hit marker.
 ## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
+## Enemies hurt it through apply_damage; `died` fires once when its Health runs out.
 
 signal fired(origin: Vector3, direction: Vector3)
 signal dashed(origin: Vector3, direction: Vector3)
+signal died
 
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
 const AIM_DISTANCE := 500.0  ## far point used when nothing is under the crosshair
 const SHOULDER_CLEARANCE := 0.3  ## gap kept between the arm origin and a wall on the right (arm sphere radius 0.25)
-const AIM_MASK := 0xFFFFFFFF  ## every layer: walls now, enemies on their own layer later
+const AIM_MASK := 0xFFFFFFFF  ## every layer: the world and the enemy layer (the camera arm sees the world only)
+const MAX_HEALTH := 100.0  ## hit points
 
+var health := Health.new(MAX_HEALTH)
 var swim := SwimMotion.new()
 var weapon := Weapon.new()
 var dash := Dash.new()
@@ -99,6 +103,12 @@ func update_shoulder() -> void:
 	if not hit.is_empty():
 		reach = clampf(from.distance_to(hit.position) - SHOULDER_CLEARANCE, 0.0, _shoulder_reach)
 	_arm.position.x = reach
+
+
+## Emits died once, on the killing blow; what follows a death is up to whoever listens.
+func apply_damage(amount: float) -> void:
+	if health.damage(amount):
+		died.emit()
 
 
 ## Dashes along the wish direction, or the full view forward (yaw and pitch) when not swimming.
