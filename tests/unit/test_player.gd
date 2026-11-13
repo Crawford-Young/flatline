@@ -117,7 +117,7 @@ func test_sustained_input_caps_at_max_speed() -> void:
 	assert_almost_eq(player.velocity.length(), player.swim.max_speed, 0.001)
 
 
-func test_release_drags_to_a_stop() -> void:
+func test_release_brakes_to_a_stop() -> void:
 	Input.action_press(&"swim_forward")
 	_ticks(60)
 	Input.action_release(&"swim_forward")
@@ -133,7 +133,7 @@ func test_uses_logic_defaults_untuned() -> void:
 	var weapon := Weapon.new()
 	assert_eq(player.swim.max_speed, swim.max_speed)
 	assert_eq(player.swim.acceleration, swim.acceleration)
-	assert_eq(player.swim.drag, swim.drag)
+	assert_eq(player.swim.braking, swim.braking)
 	assert_eq(player.weapon.fire_rate, weapon.fire_rate)
 	assert_eq(player.weapon.damage, weapon.damage)
 	assert_eq(player.weapon.projectile_speed, weapon.projectile_speed)

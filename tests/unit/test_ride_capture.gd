@@ -27,7 +27,7 @@ func test_header_records_tunables_in_effect() -> void:
 	swim.max_speed = 9.5
 	weapon.fire_rate = 3.0
 	var h: Dictionary = RideCapture.new(swim, weapon, 120, "x").to_dict().header
-	assert_eq(h.swim, {"max_speed": 9.5, "acceleration": swim.acceleration, "drag": swim.drag})
+	assert_eq(h.swim, {"max_speed": 9.5, "acceleration": swim.acceleration, "braking": swim.braking})
 	assert_eq(h.weapon, {"fire_rate": 3.0, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed})
 
 

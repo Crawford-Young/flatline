@@ -16,7 +16,7 @@ func _init(swim: SwimMotion, weapon: Weapon, tick_hz: int, started: String) -> v
 		"version": FORMAT_VERSION,
 		"started": started,
 		"tick_hz": tick_hz,
-		"swim": {"max_speed": swim.max_speed, "acceleration": swim.acceleration, "drag": swim.drag},
+		"swim": {"max_speed": swim.max_speed, "acceleration": swim.acceleration, "braking": swim.braking},
 		"weapon": {"fire_rate": weapon.fire_rate, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed},
 	}
 
