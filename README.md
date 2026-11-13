@@ -34,4 +34,6 @@ Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 1
 
 Four static practice targets (`scenes/practice_target.tscn`, world layer 1) stand in view of the spawn at about 9, 15, 19 and 29 m; each flashes and swells when hit and is never destroyed.
 
+The player has 100 health. The one enemy, a greybox green rod bacterium (`scenes/bacterium.tscn`, enemy layer 3), is built but not yet spawned into the arena: it swims at 5.0 m/s straight at its target (holding 1.1 m off it), bites for 10 damage every 1.0 s within 1.5 m, has 30 health (three shots), flashes and swells when hit, and is destroyed by the killing shot. Bacteria pass through each other and the player and push apart when closer than 1.2 m, so a crowd spreads round its target; they collide with the arena walls. The camera ignores them; the crosshair and shots hit them.
+
 After adding a `class_name` script, run `godot --headless --editor --quit --path .` once so headless GUT sees it.
