@@ -1,0 +1,193 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/lung_arena.gd" id="1_arena"]
+
+[sub_resource type="Shader" id="Shader_grid"]
+code = "shader_type spatial;
+// Greybox tissue: flat colour with world-space grid lines every cell_size metres, so distance
+// and motion read off every wall. No textures.
+
+uniform vec3 base_color : source_color = vec3(0.62, 0.32, 0.36);
+uniform vec3 line_color : source_color = vec3(0.88, 0.66, 0.68);
+uniform float cell_size = 2.0;
+uniform float line_width = 0.05;
+
+varying vec3 world_pos;
+
+void vertex() {
+	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 to_line = abs(fract(world_pos / cell_size + 0.5) - 0.5) * cell_size;
+	float d = min(to_line.x, min(to_line.y, to_line.z));
+	float aa = max(fwidth(d), 0.0001);
+	float line = 1.0 - smoothstep(line_width - aa, line_width + aa, d);
+	ALBEDO = mix(base_color, line_color, line);
+	ROUGHNESS = 0.85;
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Material_wall"]
+render_priority = 0
+shader = SubResource("Shader_grid")
+shader_parameter/base_color = Color(0.62, 0.32, 0.36, 1)
+shader_parameter/line_color = Color(0.88, 0.66, 0.68, 1)
+shader_parameter/cell_size = 2.0
+shader_parameter/line_width = 0.05
+
+[sub_resource type="ShaderMaterial" id="Material_cover"]
+render_priority = 0
+shader = SubResource("Shader_grid")
+shader_parameter/base_color = Color(0.78, 0.55, 0.42, 1)
+shader_parameter/line_color = Color(0.95, 0.82, 0.7, 1)
+shader_parameter/cell_size = 1.0
+shader_parameter/line_width = 0.04
+
+[sub_resource type="SphereMesh" id="Mesh_mote"]
+radius = 0.05
+height = 0.1
+radial_segments = 6
+rings = 3
+
+[sub_resource type="StandardMaterial3D" id="Material_mote"]
+shading_mode = 0
+albedo_color = Color(1, 0.95, 0.85, 1)
+
+[sub_resource type="MultiMesh" id="MultiMesh_motes"]
+resource_local_to_scene = true
+transform_format = 1
+mesh = SubResource("Mesh_mote")
+
+[sub_resource type="Environment" id="Environment_sac"]
+background_mode = 1
+background_color = Color(0.08, 0.02, 0.03, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.75, 0.5, 0.52, 1)
+ambient_light_energy = 0.35
+tonemap_mode = 2
+fog_enabled = true
+fog_light_color = Color(0.32, 0.12, 0.14, 1)
+fog_density = 0.018
+
+[node name="LungArena" type="Node3D"]
+script = ExtResource("1_arena")
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+environment = SubResource("Environment_sac")
+
+[node name="Sac" type="CSGCombiner3D" parent="."]
+use_collision = true
+
+[node name="Tissue" type="CSGBox3D" parent="Sac"]
+size = Vector3(100, 100, 100)
+material = SubResource("Material_wall")
+
+[node name="Chamber" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(0.93799, 0.09585, -0.33316, -0.05933, 0.99122, 0.11813, 0.34155, -0.09103, 0.93544, 0, 0, 0)
+operation = 2
+radius = 30.0
+radial_segments = 48
+rings = 24
+material = SubResource("Material_wall")
+
+[node name="PocketEast" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 29, 10, 14)
+operation = 2
+radius = 9.0
+radial_segments = 24
+rings = 12
+material = SubResource("Material_wall")
+
+[node name="PocketNorth" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -8, -6, -32)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+material = SubResource("Material_wall")
+
+[node name="PocketWest" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -30, 12, 10)
+operation = 2
+radius = 9.0
+radial_segments = 24
+rings = 12
+material = SubResource("Material_wall")
+
+[node name="PocketLow" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, -30, -8)
+operation = 2
+radius = 8.0
+radial_segments = 24
+rings = 12
+material = SubResource("Material_wall")
+
+[node name="PillarA" type="CSGCylinder3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 0.9888, -0.1494, 0, 0.1494, 0.9888, 9, 0, -7)
+radius = 1.6
+height = 80.0
+sides = 16
+material = SubResource("Material_cover")
+
+[node name="PillarB" type="CSGCylinder3D" parent="Sac"]
+transform = Transform3D(0.9888, -0.1494, 0, 0.1494, 0.9888, 0, 0, 0, 1, -11, 0, 5)
+radius = 1.4
+height = 80.0
+sides = 16
+material = SubResource("Material_cover")
+
+[node name="PillarC" type="CSGCylinder3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 13)
+radius = 1.8
+height = 80.0
+sides = 16
+material = SubResource("Material_cover")
+
+[node name="BlobA" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 14, 6, 4)
+radius = 3.0
+radial_segments = 20
+rings = 10
+material = SubResource("Material_cover")
+
+[node name="BlobB" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -14, -3, -12)
+radius = 3.5
+radial_segments = 20
+rings = 10
+material = SubResource("Material_cover")
+
+[node name="BlobC" type="CSGSphere3D" parent="Sac"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, -12, 16)
+radius = 2.5
+radial_segments = 20
+rings = 10
+material = SubResource("Material_cover")
+
+[node name="Motes" type="MultiMeshInstance3D" parent="."]
+cast_shadow = 0
+multimesh = SubResource("MultiMesh_motes")
+material_override = SubResource("Material_mote")
+
+[node name="KeyLight" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 14, 0)
+light_color = Color(1, 0.92, 0.88, 1)
+light_energy = 1.6
+shadow_enabled = true
+omni_range = 50.0
+omni_attenuation = 0.6
+
+[node name="FillLow" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, -14, -10)
+light_color = Color(0.9, 0.6, 0.6, 1)
+light_energy = 0.8
+omni_range = 32.0
+
+[node name="FillWest" type="OmniLight3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -18, 6, 8)
+light_color = Color(0.7, 0.7, 0.95, 1)
+light_energy = 0.7
+omni_range = 30.0
+
+[node name="PlayerSpawn" type="Marker3D" parent="."]

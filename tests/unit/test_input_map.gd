@@ -1,0 +1,63 @@
+extends GutTest
+## Every action the player script reads is declared in project.godot, and the control scheme
+## binds the keys the README promises.
+
+const PLAYER_SCRIPT := "res://scripts/player.gd"
+
+
+func _actions_read_by_player() -> PackedStringArray:
+	# The player script names actions only as StringName literals (&"...").
+	var source := FileAccess.get_file_as_string(PLAYER_SCRIPT)
+	var regex := RegEx.create_from_string("&\"([A-Za-z0-9_]+)\"")
+	var names := PackedStringArray()
+	for m in regex.search_all(source):
+		if not names.has(m.get_string(1)):
+			names.append(m.get_string(1))
+	return names
+
+
+func _project_input() -> ConfigFile:
+	var cfg := ConfigFile.new()
+	assert_eq(cfg.load("res://project.godot"), OK)
+	return cfg
+
+
+func _physical_keys(action: StringName) -> Array[Key]:
+	var keys: Array[Key] = []
+	for e in InputMap.action_get_events(action):
+		if e is InputEventKey:
+			keys.append((e as InputEventKey).physical_keycode)
+	return keys
+
+
+func test_player_reads_the_full_control_set() -> void:
+	var names := _actions_read_by_player()
+	for expected in ["swim_forward", "swim_back", "swim_left", "swim_right", "swim_up", "swim_down", "fire", "release_mouse"]:
+		assert_has(names, expected)
+
+
+func test_every_action_the_player_reads_is_in_project_godot() -> void:
+	var cfg := _project_input()
+	var names := _actions_read_by_player()
+	assert_gt(names.size(), 0)
+	for action in names:
+		assert_true(cfg.has_section_key("input", action), "project.godot declares input/%s" % action)
+		assert_true(InputMap.has_action(action), "InputMap has %s at runtime" % action)
+		assert_gt(InputMap.action_get_events(action).size(), 0, "%s has a binding" % action)
+
+
+func test_keyboard_bindings() -> void:
+	assert_eq(_physical_keys(&"swim_forward"), [KEY_W] as Array[Key])
+	assert_eq(_physical_keys(&"swim_back"), [KEY_S] as Array[Key])
+	assert_eq(_physical_keys(&"swim_left"), [KEY_A] as Array[Key])
+	assert_eq(_physical_keys(&"swim_right"), [KEY_D] as Array[Key])
+	assert_eq(_physical_keys(&"swim_up"), [KEY_SPACE] as Array[Key])
+	assert_eq(_physical_keys(&"swim_down"), [KEY_CTRL] as Array[Key])
+	assert_eq(_physical_keys(&"release_mouse"), [KEY_ESCAPE] as Array[Key])
+
+
+func test_fire_is_left_mouse() -> void:
+	var events := InputMap.action_get_events(&"fire")
+	assert_eq(events.size(), 1)
+	assert_true(events[0] is InputEventMouseButton)
+	assert_eq((events[0] as InputEventMouseButton).button_index, MOUSE_BUTTON_LEFT)
