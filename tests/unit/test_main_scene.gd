@@ -26,6 +26,17 @@ func test_player_spawns_at_the_arena_spawn() -> void:
 	assert_almost_eq(player.global_position, spawn.global_position, Vector3.ONE * 0.0001)
 
 
+func test_player_capsule_spawns_clear_of_the_arena() -> void:
+	var player: Player = main.get_node("Player")
+	await wait_physics_frames(2)
+	var query := PhysicsShapeQueryParameters3D.new()
+	query.shape = (player.get_node("CollisionShape3D") as CollisionShape3D).shape
+	query.transform = player.global_transform
+	query.collision_mask = 1
+	query.exclude = [player.get_rid()]
+	assert_eq(main.get_world_3d().direct_space_state.intersect_shape(query, 8).size(), 0, "no world geometry inside the capsule at spawn")
+
+
 func test_player_holds_still_inside_the_arena_without_input() -> void:
 	var player: Player = main.get_node("Player")
 	var start := player.global_position

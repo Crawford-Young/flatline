@@ -5,6 +5,9 @@ extends RefCounted
 ## Pitch stops short of straight up/down so the view basis never flips.
 const MAX_PITCH := deg_to_rad(85.0)
 const MIN_AIM_LENGTH_SQUARED := 0.000001
+## Closer than this a weapon arm cannot take a sane pose toward the target.
+const MIN_ARM_AIM_DISTANCE := 1.5
+const ARM_DISTANCE_TOLERANCE := 0.0001
 
 
 ## Wish direction from the view (yaw/pitch, radians) and the three input axes in [-1, 1].
@@ -19,6 +22,16 @@ static func look(yaw: float, pitch: float, relative: Vector2, sensitivity: float
 	return Vector2(
 		wrapf(yaw - relative.x * sensitivity, -PI, PI),
 		clampf(pitch - relative.y * sensitivity, -MAX_PITCH, MAX_PITCH))
+
+
+## Unit direction a weapon at `origin` points at `target`. Falls back to `view_forward`
+## (normalised) when the target is closer than MIN_ARM_AIM_DISTANCE or not in front of the view.
+static func arm_direction(origin: Vector3, target: Vector3, view_forward: Vector3) -> Vector3:
+	var to_target := target - origin
+	var forward := view_forward.normalized()
+	if to_target.length() < MIN_ARM_AIM_DISTANCE - ARM_DISTANCE_TOLERANCE or to_target.dot(forward) <= 0.0:
+		return forward
+	return to_target.normalized()
 
 
 ## Unit direction from origin to target; `fallback` (normalised) when they coincide.

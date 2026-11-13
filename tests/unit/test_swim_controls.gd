@@ -90,6 +90,31 @@ func test_aim_direction_is_unit_length() -> void:
 	assert_almost_eq(dir.length(), 1.0, EPS)
 
 
+func test_arm_direction_points_at_a_far_front_target() -> void:
+	var dir := SwimControls.arm_direction(Vector3(1, 1, 0), Vector3(1, 1, -10), Vector3(0, 0, -1))
+	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
+	var angled := SwimControls.arm_direction(Vector3.ZERO, Vector3(5, 0, -5), Vector3(0, 0, -1))
+	assert_almost_eq(angled, Vector3(sqrt(0.5), 0, -sqrt(0.5)), Vector3.ONE * EPS)
+
+
+func test_arm_direction_uses_view_forward_when_target_is_too_close() -> void:
+	var dir := SwimControls.arm_direction(Vector3.ZERO, Vector3(0.5, 0, -1.0), Vector3(0, 0, -2))
+	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
+
+
+func test_arm_direction_close_limit_is_inclusive_of_the_minimum_distance() -> void:
+	var target := Vector3(0.5, 0, -1.0).normalized() * SwimControls.MIN_ARM_AIM_DISTANCE
+	var dir := SwimControls.arm_direction(Vector3.ZERO, target, Vector3(0, 0, -1))
+	assert_almost_eq(dir, target.normalized(), Vector3.ONE * EPS, "at the minimum distance the arm still tracks the target")
+
+
+func test_arm_direction_uses_view_forward_when_target_is_behind() -> void:
+	var dir := SwimControls.arm_direction(Vector3.ZERO, Vector3(0, 0, 8), Vector3(0, 0, -1))
+	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
+	var side := SwimControls.arm_direction(Vector3.ZERO, Vector3(8, 0, 0), Vector3(0, 0, -1))
+	assert_almost_eq(side, Vector3(0, 0, -1), Vector3.ONE * EPS, "exactly abeam counts as not in front")
+
+
 func test_aim_direction_falls_back_when_target_is_origin() -> void:
 	var dir := SwimControls.aim_direction(Vector3(5, 5, 5), Vector3(5, 5, 5), Vector3(0, 0, -3))
 	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
