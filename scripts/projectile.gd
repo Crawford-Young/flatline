@@ -1,6 +1,8 @@
 extends Node3D
 ## A shot. Flies straight, sweeping a ray each tick so it cannot tunnel through thin geometry;
-## on hit it hands its damage to the collider (if it has apply_damage) and frees itself.
+## on hit it hands its damage to the collider (if it has apply_damage), reports that as `damaged`, and frees itself.
+
+signal damaged(collider: Object, amount: float)
 
 const DEFAULT_LIFETIME := 3.0  ## s; 120 m at 40 m/s, twice the arena's width
 
@@ -39,4 +41,5 @@ func _physics_process(delta: float) -> void:
 		return
 	if hit.collider and hit.collider.has_method("apply_damage"):
 		hit.collider.apply_damage(damage)
+		damaged.emit(hit.collider, damage)
 	queue_free()

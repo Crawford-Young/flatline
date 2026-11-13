@@ -2,6 +2,8 @@ class_name Player
 extends CharacterBody3D
 ## The white blood cell. Reads input and the mouse look, builds the wish direction, and lets
 ## SwimMotion (or Dash while a dash is active) own the velocity; fires Weapon-gated projectiles at the point under the crosshair.
+## Every shot flashes the muzzle and kicks the view; a shot that damages something shows the hit marker.
+## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
 
 signal fired(origin: Vector3, direction: Vector3)
 signal dashed(origin: Vector3, direction: Vector3)
@@ -15,6 +17,7 @@ const AIM_MASK := 0xFFFFFFFF  ## every layer: walls now, enemies on their own la
 var swim := SwimMotion.new()
 var weapon := Weapon.new()
 var dash := Dash.new()
+var camera_kick := CameraKick.new()
 var wish_dir := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
@@ -27,7 +30,10 @@ var _shoulder_reach := 0.0  ## the scene's right-shoulder offset of the spring a
 @onready var _muzzle: Marker3D = $Body/WeaponArm/Muzzle
 @onready var _pivot: Node3D = $CameraPivot
 @onready var _arm: SpringArm3D = $CameraPivot/SpringArm3D
-@onready var _camera: Camera3D = $CameraPivot/SpringArm3D/Camera3D
+@onready var _view: Node3D = $CameraPivot/SpringArm3D/CameraMount  ## unkicked view: the aim reads this
+@onready var _camera: Camera3D = $CameraPivot/SpringArm3D/CameraMount/Camera3D  ## renders, kicked
+@onready var _muzzle_flash: MuzzleFlash = $Body/WeaponArm/Muzzle/MuzzleFlash
+@onready var _hit_marker: HitMarker = $Hud/HitMarker
 
 
 func _ready() -> void:
@@ -44,6 +50,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var look := SwimControls.look(yaw, pitch, (event as InputEventMouseMotion).relative, MOUSE_SENSITIVITY)
 		set_look(look.x, look.y)
+
+
+## The kick decays per rendered frame so the recovery is smooth at any frame rate.
+func _process(delta: float) -> void:
+	camera_kick.tick(delta)
+	_show_kick()
 
 
 func _physics_process(delta: float) -> void:
@@ -100,25 +112,38 @@ func _try_dash() -> void:
 
 func _fire() -> void:
 	var origin := _muzzle.global_position
-	var direction := SwimControls.arm_direction(origin, aim_point, -_camera.global_basis.z)
+	var direction := SwimControls.arm_direction(origin, aim_point, -_view.global_basis.z)
 	var shot: Node3D = PROJECTILE.instantiate()
 	shot.setup(origin, direction, weapon.projectile_speed, weapon.damage, get_rid())
+	shot.connect("damaged", _on_shot_damaged)  # a String: &"..." literals here name input actions only
 	get_parent().add_child(shot)
+	_muzzle_flash.flash()
+	camera_kick.kick()
+	_show_kick()
 	fired.emit(origin, direction)
+
+
+## Tilts only the rendering camera; its mount, and so the aim, the weapon arm and the shots, stay put.
+func _show_kick() -> void:
+	_camera.rotation.x = camera_kick.angle
+
+
+func _on_shot_damaged(_collider: Object, _amount: float) -> void:
+	_hit_marker.show_hit()
 
 
 ## Refreshes aim_point and points the weapon arm at it (or along the view when it is too close or behind).
 func _update_aim() -> void:
-	var view_forward := -_camera.global_basis.z
+	var view_forward := -_view.global_basis.z
 	aim_point = _crosshair_point(view_forward)
 	var direction := SwimControls.arm_direction(_weapon_arm.global_position, aim_point, view_forward)
 	var up := Vector3.RIGHT if absf(direction.y) > 0.99 else Vector3.UP
 	_weapon_arm.global_basis = Basis.looking_at(direction, up)
 
 
-## World point under the screen-centre crosshair: the camera's forward ray hit, else a far point.
+## World point under the screen-centre crosshair: the unkicked view's forward ray hit, else a far point.
 func _crosshair_point(view_forward: Vector3) -> Vector3:
-	var from := _camera.global_position
+	var from := _view.global_position
 	var to := from + view_forward * AIM_DISTANCE
 	var query := PhysicsRayQueryParameters3D.create(from, to, AIM_MASK, [get_rid()])
 	var hit := get_world_3d().direct_space_state.intersect_ray(query)

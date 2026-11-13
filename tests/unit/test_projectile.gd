@@ -47,6 +47,28 @@ func test_hit_calls_apply_damage_with_carried_damage_then_frees() -> void:
 	assert_false(is_instance_valid(p), "projectile frees itself on hit")
 
 
+func test_damaging_hit_reports_the_collider_and_the_damage() -> void:
+	var dummy := _wall(Vector3(0, 0, -5), DUMMY)
+	await wait_physics_frames(2)
+	var p := _projectile(Vector3.FORWARD, 12.5)
+	assert_has_signal(p, "damaged")
+	var reported := []  # the shot frees itself on the hit, so record the emission as it happens
+	p.damaged.connect(func(collider: Object, amount: float) -> void: reported.append([collider, amount]))
+	await wait_physics_frames(20)
+	assert_eq(reported, [[dummy, 12.5]])
+
+
+func test_hit_on_plain_wall_reports_no_damage() -> void:
+	_wall(Vector3(0, 0, -5))
+	await wait_physics_frames(2)
+	var p := _projectile(Vector3.FORWARD, 5.0)
+	var reported := []
+	p.damaged.connect(func(collider: Object, amount: float) -> void: reported.append([collider, amount]))
+	await wait_physics_frames(20)
+	assert_false(is_instance_valid(p), "the shot still ended on the wall")
+	assert_eq(reported.size(), 0, "a wall without apply_damage is not a hit")
+
+
 func test_hit_on_plain_wall_frees_it() -> void:
 	_wall(Vector3(0, 0, -5))
 	await wait_physics_frames(2)
