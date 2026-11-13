@@ -8,10 +8,27 @@ Built with Godot 4.7 (Forward+) and GDScript, tested with GUT.
 
 Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to override the binary path in the `Justfile`).
 
-- `just run` — play the game
+- `just run` — play the game (no probe)
+- `just ride` — play with the capture probe on; each ride writes `captures/ride_<stamp>.json` (gitignored)
+- `just analyze` — feel numbers from the newest capture (`just analyze file=captures/ride_….json` for another): duration, samples, max/mean speed, worst time to 90% of max speed from rest, worst stop distance, shots fired
+- `just ride-scripted` — hands-off headless ride on a fixed input timeline (proves probe + analyzer end to end)
 - `just edit` — open the editor
 - `just test` — headless GUT unit tests
+- `just test-probe` — analyzer unit tests (node, no deps)
 - `just import` — headless asset import (run after adding assets)
 - `just launch` — headless 600-frame launch smoke (the CI gate)
+
+## Controls
+
+| Input | Action |
+|---|---|
+| Mouse | Look (cursor captured; pitch stops at ±85°) |
+| W / S | Swim forward / back along the camera's look direction, including pitch |
+| A / D | Strafe left / right (horizontal) |
+| Space / Ctrl | Swim up / down (world vertical) |
+| Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair |
+| Esc | Release the cursor; click to recapture |
+
+Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 30.0 m/s², `drag` 4.0 /s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s.
 
 After adding a `class_name` script, run `godot --headless --editor --quit --path .` once so headless GUT sees it.

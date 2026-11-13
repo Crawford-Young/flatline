@@ -4,6 +4,22 @@ godot := env_var_or_default("GODOT", "C:/Users/young/AppData/Local/Microsoft/Win
 run:
     "{{godot}}" --path .
 
+# play with the capture probe on — each ride writes captures/ride_<stamp>.json
+ride:
+    "{{godot}}" --path . tools/probe/ride_probe.tscn
+
+# hands-off headless ride on a fixed input timeline (proves probe + analyzer end to end)
+ride-scripted:
+    "{{godot}}" --headless --path . --fixed-fps 60 tools/probe/ride_probe.tscn -- --scripted
+
+# feel numbers from a capture (default: the newest in captures/)
+analyze file="":
+    node tools/probe/analyze-ride.mjs {{file}}
+
+# analyzer unit tests (node, no deps)
+test-probe:
+    node --test tools/probe/analyze-ride.test.mjs
+
 # open the editor
 edit:
     "{{godot}}" --path . -e

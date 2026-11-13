@@ -55,3 +55,22 @@ func test_zero_rate_does_not_divide_by_zero() -> void:
 func test_exposes_damage_and_projectile_speed() -> void:
 	assert_gt(weapon.damage, 0.0)
 	assert_gt(weapon.projectile_speed, 0.0)
+
+
+func test_held_fire_at_60hz_delivers_the_full_rate() -> void:
+	weapon.fire_rate = 6.0
+	var shots := 0
+	for i in 600:
+		if weapon.try_fire():
+			shots += 1
+		weapon.tick(1.0 / 60.0)
+	assert_eq(shots, 60, "10 s held at 6 shots/s is 60 shots, not 55")
+
+
+func test_idle_weapon_does_not_bank_time_toward_the_next_gap() -> void:
+	weapon.fire_rate = 2.0
+	weapon.tick(10.0)
+	weapon.tick(10.0)
+	assert_true(weapon.try_fire())
+	weapon.tick(0.49)
+	assert_false(weapon.can_fire(), "the gap after an idle spell is still a full interval")
