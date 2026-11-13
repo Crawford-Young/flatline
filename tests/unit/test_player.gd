@@ -47,12 +47,48 @@ func test_crosshair_sits_at_screen_centre() -> void:
 	assert_eq(crosshair.mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 
-func test_camera_sits_behind_and_above_the_cell() -> void:
+func test_camera_is_over_the_right_shoulder_at_any_view() -> void:
+	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	for look in [Vector2(0.0, 0.0), Vector2(1.2, 0.0), Vector2(-2.5, 0.4), Vector2(3.0, -0.6)]:
+		player.set_look(look.x, look.y)
+		await wait_physics_frames(3)
+		var local := camera.global_transform.affine_inverse() * player.global_position
+		assert_lt(local.x, -0.3, "body is left of the view axis at yaw %s pitch %s" % [look.x, look.y])
+		assert_lt(local.z, -1.5, "body is in front of the camera (camera behind) at yaw %s pitch %s" % [look.x, look.y])
+		var from_body := camera.global_position - player.global_position
+		var right := Basis.from_euler(Vector3(look.y, look.x, 0.0)).x
+		assert_gt(from_body.dot(right), 0.3, "camera sits on the character's right at yaw %s pitch %s" % [look.x, look.y])
+
+
+func test_body_projects_left_of_the_crosshair() -> void:
 	await wait_physics_frames(3)
 	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
-	var offset := camera.global_position - player.global_position
-	assert_gt(offset.z, 1.0, "behind the cell (view looks down -Z)")
-	assert_gt(offset.y, 0.1, "slightly above the cell")
+	var width := camera.get_viewport().get_visible_rect().size.x
+	var centre := width * 0.5
+	player._update_aim()
+	assert_lt(camera.unproject_position(player.global_position).x, centre - width * 0.1, "body left of the screen centre")
+	var crosshair: Control = player.get_node("Hud/Crosshair")
+	assert_eq(crosshair.anchor_left, 0.5, "crosshair stays centred")
+	assert_almost_eq(camera.unproject_position(player.aim_point).x, centre, 1.0, "shots converge under the crosshair")
+
+
+func test_shoulder_offset_shrinks_against_a_wall_on_the_right() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.2, 10.0, 10.0)
+	shape.shape = box
+	wall.add_child(shape)
+	add_child_autofree(wall)
+	wall.global_position = Vector3(0.6, 0.0, 0.0)  # face at x 0.5, inside the full 0.55 shoulder reach
+	var arm: SpringArm3D = player.get_node("CameraPivot/SpringArm3D")
+	var camera: Camera3D = player.get_node("CameraPivot/SpringArm3D/Camera3D")
+	await wait_physics_frames(2)
+	player.update_shoulder()
+	assert_lt(arm.position.x, 0.3, "arm origin pulled back from the wall")
+	assert_lt(arm.global_position.x, 0.5, "arm origin stays on the open side of the wall face")
+	await wait_physics_frames(2)
+	assert_lt(camera.global_position.x, 0.5, "camera cannot end up inside or beyond the wall")
 
 
 func test_spring_arm_collides_with_world_but_not_the_player() -> void:
