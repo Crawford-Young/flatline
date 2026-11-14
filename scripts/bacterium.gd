@@ -98,8 +98,9 @@ func _physics_process(delta: float) -> void:
 	_face(velocity)
 	if is_instance_valid(victim) and victim.has_method("apply_damage") \
 			and attack.try_attack(global_position.distance_to(target_position)):
-		victim.apply_damage(attack.damage)
-		attacked.emit(victim, attack.damage)
+		var bitten := victim  # the bite can end the run, which clears the target before the signal
+		bitten.apply_damage(attack.damage)
+		attacked.emit(bitten, attack.damage)
 
 
 func _neighbour_positions() -> Array[Vector3]:

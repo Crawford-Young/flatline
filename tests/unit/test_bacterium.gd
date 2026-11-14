@@ -175,6 +175,16 @@ func test_faces_where_it_swims() -> void:
 	assert_lt((-visual.global_basis.z).angle_to(bacterium.velocity), deg_to_rad(1.0), "straight up works too")
 
 
+func test_attacked_names_the_victim_even_when_the_bite_clears_the_target() -> void:
+	# The killing bite on the player ends the run, and the run end clears every target mid-bite.
+	var victim := _victim()
+	victim.on_damage = bacterium.clear_target
+	watch_signals(bacterium)
+	bacterium.set_target(Vector3(0, 0, -1.0), victim)
+	_ticks(bacterium, 1)
+	assert_eq(get_signal_parameters(bacterium, "attacked"), [victim, Bacterium.ATTACK_DAMAGE])
+
+
 func test_bites_a_victim_in_reach_once_per_interval() -> void:
 	var victim := _victim()
 	watch_signals(bacterium)
