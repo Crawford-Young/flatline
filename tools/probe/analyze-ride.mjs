@@ -133,10 +133,99 @@ export function analyze(capture) {
       worst_from_speed: worstStop ? worstStop.fromSpeed : null,
     },
     shots: fires.length,
+    version: header.version ?? 1,
+    run: analyzeRun(capture),
+  };
+}
+
+/** Bites less than this far apart (s) share a damage window; the slack keeps tick-time floats 1 s apart out. */
+export const DAMAGE_WINDOW = 1;
+const WINDOW_SLACK = 1e-6;
+
+// reduce, not spread: a long ride has more samples than a call may take arguments.
+const min = (xs) => (xs.length ? xs.reduce((a, b) => Math.min(a, b)) : null);
+const max = (xs) => (xs.length ? xs.reduce((a, b) => Math.max(a, b)) : null);
+
+/** The run read from a format-3 capture's events and per-tick state (null before v3). */
+export function analyzeRun(capture) {
+  const { header, samples, fires } = capture;
+  if ((header.version ?? 1) < 3) return null;
+  const events = capture.events ?? [];
+  const of = (type) => events.filter((e) => e.type === type);
+  const last = samples.at(-1);
+
+  const endEvent = of("run_end")[0];
+  const waveStarts = of("wave_start").map((e) => ({ wave: e.wave, t: e.t }));
+
+  const spawnTime = new Map(of("spawn").map((e) => [e.id, e.t]));
+  const kills = of("kill");
+  const killTimes = kills.filter((e) => spawnTime.has(e.id)).map((e) => e.t - spawnTime.get(e.id));
+
+  const hits = of("hit");
+  const hitsByTarget = {};
+  for (const h of hits) hitsByTarget[h.target] = (hitsByTarget[h.target] ?? 0) + 1;
+
+  // What each bite took is the drop in health it left, not its nominal amount (overkill is 0).
+  const bites = of("player_damage");
+  let health = header.player.max_health;
+  const losses = bites.map((e) => {
+    const loss = Math.max(health - e.health, 0);
+    health = e.health;
+    return { t: e.t, loss };
+  });
+  let worstWindow = losses.length ? 0 : null;
+  for (let i = 0; i < losses.length; i++) {
+    let sum = 0;
+    for (let j = i; j < losses.length && losses[j].t - losses[i].t < DAMAGE_WINDOW - WINDOW_SLACK; j++) sum += losses[j].loss;
+    worstWindow = Math.max(worstWindow, sum);
+  }
+
+  return {
+    end: endEvent ? { reason: endEvent.reason, survivalTime: endEvent.survival_time, t: endEvent.t } : null,
+    highestWave: max([0, ...waveStarts.map((w) => w.wave), ...samples.map((s) => s.wave)]),
+    waveStarts,
+    spawned: spawnTime.size,
+    kills: kills.length,
+    timeToKill: { worst: max(killTimes), best: min(killTimes), count: killTimes.length },
+    hits: hits.length,
+    hitsByTarget,
+    accuracy: fires.length ? (100 * hits.length) / fires.length : null,
+    damage: { total: losses.reduce((a, b) => a + b.loss, 0), bites: losses.length, worstWindow },
+    maxHealth: header.player.max_health,
+    minHealth: min([...samples.map((s) => s.health), ...bites.map((e) => e.health)]),
+    tissueCount: header.tissue.count,
+    tissueDeaths: of("tissue_death").map((e) => ({ unit: e.unit, t: e.t })),
+    tissueAlive: last ? last.tissue : header.tissue.count,
+    oxygen: { min: min(samples.map((s) => s.oxygen)), final: last ? last.oxygen : null, max: header.oxygen.max_level },
+    peakBacteria: max(samples.map((s) => s.bacteria)),
   };
 }
 
 const fmt = (v, digits = 3) => (v === null ? "n/a" : v.toFixed(digits));
+
+function formatRun(r) {
+  const run = r.run;
+  if (!run) return [`run data           none (format v${r.version} capture)`];
+  const end = run.end ? `${run.end.reason}, survived ${fmt(run.end.survivalTime, 2)} s`
+    : `run not ended (capture covers ${fmt(r.duration, 2)} s)`;
+  const waves = run.waveStarts.length
+    ? `started ${run.waveStarts.map((w) => `#${w.wave} at ${fmt(w.t, 2)} s`).join(", ")}` : "none started";
+  const byTarget = Object.entries(run.hitsByTarget).map(([k, v]) => `${k} ${v}`).join(", ");
+  const deaths = run.tissueDeaths.map((d) => `#${d.unit} at ${fmt(d.t, 2)} s`).join(", ");
+  const kill = run.timeToKill;
+  return [
+    `run end            ${end}`,
+    `waves              highest ${run.highestWave}; ${waves}`,
+    `kills              ${run.kills} of ${run.spawned} spawned`,
+    `hits               ${run.hits} of ${r.shots} shots, accuracy ${fmt(run.accuracy, 1)}%${byTarget ? ` (${byTarget})` : ""}`,
+    `time to kill       worst ${fmt(kill.worst)} s, best ${fmt(kill.best)} s over ${kill.count} kills (spawn to death)`,
+    `damage taken       ${fmt(run.damage.total, 1)} hp over ${run.damage.bites} bites, worst 1 s window ${fmt(run.damage.worstWindow, 1)} hp`,
+    `min health         ${fmt(run.minHealth, 1)} of ${fmt(run.maxHealth, 1)} hp`,
+    `tissue lost        ${run.tissueDeaths.length} of ${run.tissueCount}${deaths ? `: ${deaths}` : ""}; ${run.tissueAlive} alive at the end`,
+    `oxygen             min ${fmt(run.oxygen.min, 1)}, final ${fmt(run.oxygen.final, 1)} (of ${run.oxygen.max})`,
+    `peak bacteria      ${run.peakBacteria ?? "n/a"} alive at once`,
+  ];
+}
 
 export function formatReport(r) {
   const countNote = r.headerSampleCount === r.sampleCount ? "header agrees" : `MISMATCH: header says ${r.headerSampleCount}`;
@@ -156,6 +245,7 @@ export function formatReport(r) {
     `dash distance      shortest ${fmt(r.dash.shortest)} m, longest ${fmt(r.dash.longest)} m (start tick to the tick it ends)`,
     `dash start gap     smallest ${fmt(r.dash.minGap)} s (${gapNote})`,
     `shots fired        ${r.shots}`,
+    ...formatRun(r),
   ].join("\n");
 }
 

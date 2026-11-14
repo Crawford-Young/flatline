@@ -176,6 +176,149 @@ test("dash spans are excluded from accel episodes", () => {
   assert.equal(r.accel.dashExcluded, 1);
 });
 
+// --- format v3: run events and per-tick run state ---
+
+const RUN_HEADER = {
+  bacterium: { speed: 5, max_health: 30, attack_damage: 10, attack_interval: 1, attack_reach: 1.5, aggro_radius: 8 },
+  waves: { base_count: 5, growth: 2, spawn_interval: 0.8, intermission: 4, initial_delay: 2 },
+  tissue: { count: 12, unit_health: 50 },
+  oxygen: { supply_rate: 1.5, consumption_rate: 1, max_level: 100 },
+  player: { max_health: 100 },
+};
+// A v3 capture of `n` resting ticks; `state(i)` overrides the per-tick run state of sample i.
+function runCapture(n, events = [], state = () => ({}), fires = []) {
+  const cap = capture(rest(n), fires, []);
+  cap.header.version = 3;
+  Object.assign(cap.header, RUN_HEADER);
+  cap.events = events;
+  cap.samples.forEach((s, i) => Object.assign(s, { health: 100, oxygen: 100, wave: 0, bacteria: 0, tissue: 12 }, state(i)));
+  return cap;
+}
+const bite = (t, health) => ({ t, type: "player_damage", amount: 10, health });
+
+test("run end: reason and survival time from the run_end event", () => {
+  const r = analyze(runCapture(10, [{ t: 0.05, type: "run_end", reason: "HYPOXIA", survival_time: 47.25 }]));
+  assert.deepEqual(r.run.end, { reason: "HYPOXIA", survivalTime: 47.25, t: 0.05 });
+  assert.match(formatReport(r), /run end\s+HYPOXIA, survived 47\.25 s/);
+});
+
+test("a capture without a run_end event reports the run not ended", () => {
+  const r = analyze(runCapture(101));
+  assert.equal(r.run.end, null);
+  assert.match(formatReport(r), /run end\s+run not ended \(capture covers 1\.00 s\)/);
+});
+
+test("highest wave reached and each wave's start time", () => {
+  const events = [{ t: 2, type: "wave_start", wave: 1 }, { t: 9.5, type: "wave_start", wave: 2 }];
+  const r = analyze(runCapture(10, events));
+  assert.equal(r.run.highestWave, 2);
+  assert.deepEqual(r.run.waveStarts, [{ wave: 1, t: 2 }, { wave: 2, t: 9.5 }]);
+  assert.match(formatReport(r), /waves\s+highest 2; started #1 at 2\.00 s, #2 at 9\.50 s/);
+  assert.match(formatReport(analyze(runCapture(10))), /waves\s+highest 0; none started/);
+});
+
+test("kills and time to kill per bacterium, spawn to death: worst and best", () => {
+  const events = [
+    { t: 2, type: "spawn", id: 0, pos: [0, 0, 0], wave: 1 },
+    { t: 3, type: "spawn", id: 1, pos: [0, 0, 0], wave: 1 },
+    { t: 4, type: "spawn", id: 2, pos: [0, 0, 0], wave: 1 },
+    { t: 4.25, type: "kill", id: 1 },
+    { t: 8, type: "kill", id: 0 },
+  ];
+  const r = analyze(runCapture(10, events));
+  assert.equal(r.run.kills, 2);
+  assert.equal(r.run.spawned, 3);
+  assert.ok(Math.abs(r.run.timeToKill.worst - 6) < 1e-9, `worst ${r.run.timeToKill.worst}`);
+  assert.ok(Math.abs(r.run.timeToKill.best - 1.25) < 1e-9, `best ${r.run.timeToKill.best}`);
+  const text = formatReport(r);
+  assert.match(text, /kills\s+2 of 3 spawned/);
+  assert.match(text, /time to kill\s+worst 6\.000 s, best 1\.250 s over 2 kills \(spawn to death\)/);
+});
+
+test("no kills leaves time to kill n/a", () => {
+  const r = analyze(runCapture(10, [{ t: 2, type: "spawn", id: 0, pos: [0, 0, 0], wave: 1 }]));
+  assert.equal(r.run.timeToKill.worst, null);
+  assert.match(formatReport(r), /time to kill\s+worst n\/a s, best n\/a s over 0 kills/);
+});
+
+test("shots fired vs hits and accuracy", () => {
+  const shot = (t) => ({ t, origin: [0, 0, 0], dir: [0, 0, -1] });
+  const hit = (t, id) => ({ t, type: "hit", target: "bacterium", damage: 10, id });
+  const r = analyze(runCapture(10, [hit(0.02, 0), hit(0.03, 0), hit(0.05, 1)], () => ({}), [shot(0), shot(0.01), shot(0.02), shot(0.04)]));
+  assert.equal(r.run.hits, 3);
+  assert.ok(Math.abs(r.run.accuracy - 75) < 1e-9);
+  assert.deepEqual(r.run.hitsByTarget, { bacterium: 3 });
+  assert.match(formatReport(r), /hits\s+3 of 4 shots, accuracy 75\.0% \(bacterium 3\)/);
+  const none = analyze(runCapture(10));
+  assert.equal(none.run.accuracy, null);
+  assert.match(formatReport(none), /hits\s+0 of 0 shots, accuracy n\/a/);
+});
+
+test("damage taken comes from health deltas: a bite past death or into a sliver counts what was lost", () => {
+  // 100 -> 90 -> 80 -> 5 (a 75 hp drop) -> 0 (5 lost though the bite was 10) -> 0 (overkill: 0 lost).
+  const r = analyze(runCapture(10, [bite(1, 90), bite(3, 80), bite(5, 5), bite(7, 0), bite(7, 0)]));
+  assert.ok(Math.abs(r.run.damage.total - 100) < 1e-9, `total ${r.run.damage.total}`);
+  assert.equal(r.run.damage.bites, 5);
+});
+
+test("largest loss in any 1 s window: worst case, half-open, bites exactly 1 s apart never share one", () => {
+  // Bites one second apart at tick times (k/60 s) never share a window; the 3-bite cluster does.
+  const spaced = [bite(60 / 60, 90), bite(120 / 60, 80), bite(180 / 60, 70)];
+  assert.ok(Math.abs(analyze(runCapture(10, spaced)).run.damage.worstWindow - 10) < 1e-9);
+  const cluster = [...spaced, bite(6, 55), bite(6.5, 45), bite(6.99, 40), bite(9, 30)];
+  const r = analyze(runCapture(10, cluster));
+  assert.ok(Math.abs(r.run.damage.worstWindow - 30) < 1e-9, `window ${r.run.damage.worstWindow}`);
+  assert.ok(Math.abs(r.run.damage.total - 70) < 1e-9);
+  assert.match(formatReport(r), /damage taken\s+70\.0 hp over 7 bites, worst 1 s window 30\.0 hp/);
+});
+
+test("minimum health over every tick", () => {
+  const r = analyze(runCapture(10, [], (i) => ({ health: [100, 90, 35, 35, 60][i] ?? 60 })));
+  assert.equal(r.run.minHealth, 35);
+  assert.match(formatReport(r), /min health\s+35\.0 of 100\.0 hp/);
+});
+
+test("tissue deaths with their times and tissue alive at the end", () => {
+  const events = [{ t: 3.25, type: "tissue_death", unit: 4 }, { t: 6.5, type: "tissue_death", unit: 7 }];
+  const r = analyze(runCapture(10, events, (i) => ({ tissue: i < 5 ? 11 : 10 })));
+  assert.deepEqual(r.run.tissueDeaths, [{ unit: 4, t: 3.25 }, { unit: 7, t: 6.5 }]);
+  assert.equal(r.run.tissueAlive, 10);
+  assert.match(formatReport(r), /tissue lost\s+2 of 12: #4 at 3\.25 s, #7 at 6\.50 s; 10 alive at the end/);
+  assert.match(formatReport(analyze(runCapture(10))), /tissue lost\s+0 of 12; 12 alive at the end/);
+});
+
+test("oxygen minimum and final level, and peak live bacteria", () => {
+  const r = analyze(runCapture(5, [], (i) => ({ oxygen: [100, 70, 40, 48, 55][i], bacteria: [0, 2, 6, 4, 3][i] })));
+  assert.equal(r.run.oxygen.min, 40);
+  assert.equal(r.run.oxygen.final, 55);
+  assert.equal(r.run.peakBacteria, 6);
+  assert.match(formatReport(r), /oxygen\s+min 40\.0, final 55\.0 \(of 100\)/);
+  assert.match(formatReport(r), /peak bacteria\s+6 alive at once/);
+});
+
+test("v3 lines are appended: every earlier line is unchanged", () => {
+  const ticks = [...rest(3), ...hold(10, 8), ...coast(8, 2)];
+  const v2 = formatReport(analyze(capture(ticks, [], []))).split("\n");
+  const cap = capture(ticks, [], []);
+  cap.header.version = 3;
+  Object.assign(cap.header, RUN_HEADER);
+  cap.events = [];
+  cap.samples.forEach((s) => Object.assign(s, { health: 100, oxygen: 100, wave: 0, bacteria: 0, tissue: 12 }));
+  const v3 = formatReport(analyze(cap)).split("\n");
+  const old = v2.filter((line) => !line.startsWith("run data"));
+  assert.deepEqual(v3.slice(0, old.length), old);
+  assert.ok(v3.length > old.length);
+});
+
+test("v1 and v2 captures say they carry no run data", () => {
+  for (const cap of [capture(rest(3)), capture(rest(3), [], [])]) {
+    const r = analyze(cap);
+    assert.equal(r.run, null);
+    assert.match(formatReport(r), /run data\s+none \(format v[12] capture\)/);
+    assert.doesNotMatch(formatReport(r), /run end/);
+  }
+});
+
 test("dash spans are excluded from stop episodes", () => {
   // Release at 8 m/s, dash straight away (24 m/s), then coast: the stop is not a swim stop.
   const r = analyze(capture([...rest(2), ...hold(10, 8), ...burst(0), ...coast(8, 2), ...rest(3)], [], [12]));
