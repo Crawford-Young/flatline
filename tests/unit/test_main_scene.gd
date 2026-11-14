@@ -339,6 +339,123 @@ func test_after_the_end_nothing_spawns_bites_or_moves() -> void:
 	assert_false(main.get_tree().paused, "the tree keeps running for the ride probe")
 
 
+# --- run HUD, end screen and restart --------------------------------------------------------
+
+func _hud() -> CanvasLayer:
+	return main.get_node_or_null("RunHud")
+
+
+func _end_screen() -> CanvasLayer:
+	return main.get_node_or_null("EndScreen")
+
+
+func _hud_text(row_name: String) -> String:
+	return (main.get_node("RunHud/Panel/Rows/" + row_name) as Label).text
+
+
+func _end_text(label_name: String) -> String:
+	return (main.get_node("EndScreen/Center/Panel/Rows/" + label_name) as Label).text
+
+
+## Swaps the reload for a counter: a real reload under GUT would replace the test runner's scene.
+func _count_reloads() -> Array[int]:
+	var reloads: Array[int] = [0]
+	main.reload_scene = func() -> void: reloads[0] += 1
+	return reloads
+
+
+func _press_r() -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.physical_keycode = KEY_R
+		key.pressed = pressed
+		main.get_viewport().push_input(key)
+
+
+func test_main_has_the_run_hud_and_the_end_screen() -> void:
+	assert_true(_hud() is RunHud, "RunHud")
+	assert_true(_end_screen() is EndScreen, "EndScreen")
+
+
+func test_hud_and_end_screen_draw_above_the_chamber_and_the_end_screen_above_the_hud() -> void:
+	var environment: Environment = (main.get_node("LungArena/WorldEnvironment") as WorldEnvironment).environment
+	assert_ne(environment.background_mode, Environment.BG_CANVAS, "no canvas layer is painted as the 3D backdrop")
+	var player_hud := main.get_node("Player/Hud") as CanvasLayer
+	assert_gt(_hud().layer, 0, "the run HUD draws over the 3D view")
+	assert_gt(_end_screen().layer, _hud().layer, "the end screen covers the run HUD")
+	assert_gt(_end_screen().layer, player_hud.layer, "and the crosshair")
+
+
+func test_hud_shows_the_loop_live() -> void:
+	_start_waves_now()
+	_hand_tick(30)
+	_player().apply_damage(10.0)
+	main.oxygen.level = 42.5
+	await wait_process_frames(1)
+	assert_true(_hud().visible)
+	assert_eq(_hud_text("Health"), "Health 90")
+	assert_eq(_hud_text("Oxygen"), "Oxygen 43")
+	assert_eq(_hud_text("Wave"), "Wave 1")
+	assert_eq(_hud_text("Time"), "Time 0:00.5")
+	var health_bar := main.get_node("RunHud/Panel/Rows/HealthBar") as ProgressBar
+	assert_almost_eq(health_bar.get_as_ratio(), 0.9, 0.001)
+	_player().apply_damage(20.0)
+	_hand_tick(30)
+	await wait_process_frames(1)
+	assert_eq(_hud_text("Health"), "Health 70", "it follows the next hit")
+	assert_eq(_hud_text("Time"), "Time 0:01.0", "and the clock")
+
+
+func test_end_screen_is_hidden_during_the_run() -> void:
+	_hold_waves()
+	_hand_tick(30)
+	await wait_process_frames(1)
+	assert_false(_end_screen().visible)
+
+
+func test_death_shows_the_end_screen_with_the_survival_time() -> void:
+	_hold_waves()
+	_hand_tick(30)
+	_player().apply_damage(Player.MAX_HEALTH)
+	assert_true(_end_screen().visible)
+	assert_eq(_end_text("Reason"), "You died")
+	assert_eq(_end_text("Time"), "0:00.5")
+	await wait_process_frames(1)
+	assert_true(_hud().visible, "the run HUD keeps its final values under the end screen")
+	assert_eq(_hud_text("Health"), "Health 0")
+
+
+func test_hypoxia_shows_the_end_screen_with_the_reason() -> void:
+	_hold_waves()
+	for t in _tissues():
+		t.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	main.oxygen.level = 0.01
+	_hand_tick(2)
+	assert_true(_end_screen().visible)
+	assert_eq(_end_text("Reason"), "Oxygen ran out")
+
+
+func test_restart_reloads_the_running_scene_by_default() -> void:
+	assert_eq(main.reload_scene, Callable(main.get_tree(), &"reload_current_scene"),
+		"main.tscn or the ride probe around it starts over as a fresh launch")
+
+
+func test_the_restart_button_reloads_the_scene() -> void:
+	var reloads := _count_reloads()
+	_player().apply_damage(Player.MAX_HEALTH)
+	(main.get_node("EndScreen/Center/Panel/Rows/Restart") as Button).pressed.emit()
+	assert_eq(reloads[0], 1)
+
+
+func test_r_reloads_the_scene_after_the_end_only() -> void:
+	var reloads := _count_reloads()
+	_press_r()
+	assert_eq(reloads[0], 0, "R does nothing mid-run")
+	_player().apply_damage(Player.MAX_HEALTH)
+	_press_r()
+	assert_eq(reloads[0], 1)
+
+
 # --- shooting -------------------------------------------------------------------------------
 
 func _spawn_camera() -> Camera3D:

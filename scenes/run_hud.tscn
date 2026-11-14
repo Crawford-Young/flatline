@@ -1,0 +1,87 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/run_hud.gd" id="1_hud"]
+
+[sub_resource type="Theme" id="Theme_hud"]
+Label/colors/font_color = Color(1, 1, 1, 1)
+Label/colors/font_outline_color = Color(0, 0, 0, 1)
+Label/constants/outline_size = 4
+Label/font_sizes/font_size = 18
+
+[sub_resource type="StyleBoxFlat" id="Style_panel"]
+content_margin_left = 12.0
+content_margin_top = 10.0
+content_margin_right = 12.0
+content_margin_bottom = 10.0
+bg_color = Color(0.02, 0.02, 0.04, 0.7)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+corner_radius_bottom_right = 6
+corner_radius_bottom_left = 6
+
+[sub_resource type="StyleBoxFlat" id="Style_bar_back"]
+bg_color = Color(0.2, 0.2, 0.24, 1)
+
+[sub_resource type="StyleBoxFlat" id="Style_health_fill"]
+bg_color = Color(0.95, 0.3, 0.3, 1)
+
+[sub_resource type="StyleBoxFlat" id="Style_oxygen_fill"]
+bg_color = Color(0.35, 0.78, 1, 1)
+
+[node name="RunHud" type="CanvasLayer"]
+layer = 2
+script = ExtResource("1_hud")
+
+[node name="Panel" type="PanelContainer" parent="."]
+offset_left = 16.0
+offset_top = 16.0
+offset_right = 16.0
+offset_bottom = 16.0
+mouse_filter = 2
+theme = SubResource("Theme_hud")
+theme_override_styles/panel = SubResource("Style_panel")
+
+[node name="Rows" type="VBoxContainer" parent="Panel"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="Health" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+text = "Health 100"
+
+[node name="HealthBar" type="ProgressBar" parent="Panel/Rows"]
+custom_minimum_size = Vector2(220, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("Style_bar_back")
+theme_override_styles/fill = SubResource("Style_health_fill")
+step = 0.0
+value = 100.0
+show_percentage = false
+
+[node name="Oxygen" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+text = "Oxygen 100"
+
+[node name="OxygenBar" type="ProgressBar" parent="Panel/Rows"]
+custom_minimum_size = Vector2(220, 10)
+layout_mode = 2
+mouse_filter = 2
+theme_override_styles/background = SubResource("Style_bar_back")
+theme_override_styles/fill = SubResource("Style_oxygen_fill")
+step = 0.0
+value = 100.0
+show_percentage = false
+
+[node name="Wave" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+text = "Wave 0"
+
+[node name="Time" type="Label" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+text = "Time 0:00.0"

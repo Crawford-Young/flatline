@@ -1,0 +1,98 @@
+extends GutTest
+## RunHud: health and oxygen (number and bar), wave and elapsed time. It shows exactly what it is
+## fed, stays legible over the dark chamber, keeps clear of the crosshair and never eats a click.
+## Scene test: smoke-level plus presence; there is no coverage gate on visual scenes.
+
+const RUN_HUD_PATH := "res://scenes/run_hud.tscn"
+const CROSSHAIR_REACH := 16.0  ## px round the screen centre: the crosshair (9) and the hit marker (15)
+
+var hud: CanvasLayer
+
+
+func before_each() -> void:
+	hud = (load(RUN_HUD_PATH) as PackedScene).instantiate()
+	add_child_autofree(hud)
+
+
+func _row(row_name: String) -> Control:
+	return hud.get_node_or_null("Panel/Rows/" + row_name)
+
+
+func _label(row_name: String) -> Label:
+	return _row(row_name) as Label
+
+
+func _bar(row_name: String) -> ProgressBar:
+	return _row(row_name) as ProgressBar
+
+
+func test_every_readout_is_there_and_shown() -> void:
+	for row_name in ["Health", "Oxygen", "Wave", "Time"]:
+		assert_not_null(_label(row_name), "%s is a label" % row_name)
+		if _label(row_name) != null:
+			assert_true(_label(row_name).is_visible_in_tree(), "%s is shown" % row_name)
+	for row_name in ["HealthBar", "OxygenBar"]:
+		assert_not_null(_bar(row_name), "%s is a bar" % row_name)
+		if _bar(row_name) != null:
+			assert_true(_bar(row_name).is_visible_in_tree(), "%s is shown" % row_name)
+
+
+func test_shows_the_state_it_is_fed() -> void:
+	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25)
+	assert_eq(_label("Health").text, "Health 73")
+	assert_eq(_label("Oxygen").text, "Oxygen 43")
+	assert_eq(_label("Wave").text, "Wave 3")
+	assert_eq(_label("Time").text, "Time 1:15.2")
+
+
+func test_bars_fill_with_their_share() -> void:
+	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25)
+	assert_almost_eq(_bar("HealthBar").get_as_ratio(), 0.73, 0.001)
+	assert_almost_eq(_bar("OxygenBar").get_as_ratio(), 0.425, 0.001)
+	hud.show_run(30.0, 60.0, 100.0, 100.0, 1, 0.0)
+	assert_almost_eq(_bar("HealthBar").get_as_ratio(), 0.5, 0.001, "the bar follows the max it is given")
+	assert_almost_eq(_bar("OxygenBar").get_as_ratio(), 1.0, 0.001)
+
+
+func test_numbers_read_as_text_without_a_percentage_overlay() -> void:
+	for row_name in ["HealthBar", "OxygenBar"]:
+		assert_false(_bar(row_name).show_percentage, "%s: the number is in the label above it" % row_name)
+
+
+func test_text_is_light_with_a_dark_outline_on_a_dark_panel() -> void:
+	for row_name in ["Health", "Oxygen", "Wave", "Time"]:
+		var label := _label(row_name)
+		assert_gt(label.get_theme_color("font_color").get_luminance(), 0.9, "%s is near-white" % row_name)
+		assert_gt(label.get_theme_constant("outline_size"), 0, "%s has an outline" % row_name)
+		assert_lt(label.get_theme_color("font_outline_color").get_luminance(), 0.1, "%s outline is dark" % row_name)
+	var panel := hud.get_node("Panel") as PanelContainer
+	var style := panel.get_theme_stylebox("panel") as StyleBoxFlat
+	assert_not_null(style, "the panel paints a flat backdrop")
+	if style != null:
+		assert_lt(style.bg_color.get_luminance(), 0.1, "the backdrop is dark")
+		assert_gte(style.bg_color.a, 0.5, "and dense enough to read over a lit tissue dome")
+
+
+func test_never_eats_a_click() -> void:
+	var controls := hud.find_children("*", "Control", true, false)
+	assert_gt(controls.size(), 0)
+	for c in controls:
+		assert_eq((c as Control).mouse_filter, Control.MOUSE_FILTER_IGNORE,
+			"%s lets the click through to recapture the cursor" % c.name)
+
+
+## Laid out in a viewport the size of the game window (the headless root viewport is 64 px).
+func test_keeps_clear_of_the_crosshair() -> void:
+	var window := SubViewport.new()
+	window.size = Vector2i(ProjectSettings.get_setting("display/window/size/viewport_width"),
+		ProjectSettings.get_setting("display/window/size/viewport_height"))
+	add_child_autofree(window)
+	hud.reparent(window)
+	hud.get_node("Panel").queue_sort()
+	await wait_process_frames(2)  # containers lay out deferred
+	var panel := hud.get_node("Panel") as Control
+	assert_eq(panel.get_viewport_rect().size, Vector2(window.size), "laid out at the window size")
+	var centre := panel.get_viewport_rect().size / 2.0
+	var crosshair := Rect2(centre - Vector2.ONE * CROSSHAIR_REACH, Vector2.ONE * CROSSHAIR_REACH * 2.0)
+	assert_gt(panel.get_global_rect().size.x, 0.0, "the panel has laid out")
+	assert_false(panel.get_global_rect().intersects(crosshair), "the panel is off the screen centre")

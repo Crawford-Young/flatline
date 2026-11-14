@@ -1,8 +1,9 @@
 extends GutTest
 ## Every action the player script reads is declared in project.godot, and the control scheme
-## binds the keys the README promises.
+## binds the keys the README promises (the end screen's `restart` too).
 
 const PLAYER_SCRIPT := "res://scripts/player.gd"
+const END_SCREEN_SCRIPT := "res://scripts/end_screen.gd"
 
 
 func _actions_read_by_player() -> PackedStringArray:
@@ -55,6 +56,17 @@ func test_keyboard_bindings() -> void:
 	assert_eq(_physical_keys(&"swim_down"), [KEY_CTRL] as Array[Key])
 	assert_eq(_physical_keys(&"dash"), [KEY_SHIFT] as Array[Key])
 	assert_eq(_physical_keys(&"release_mouse"), [KEY_ESCAPE] as Array[Key])
+
+
+func test_restart_is_declared_and_bound_to_r() -> void:
+	var cfg := _project_input()
+	assert_true(cfg.has_section_key("input", "restart"), "project.godot declares input/restart")
+	assert_true(InputMap.has_action(&"restart"), "InputMap has restart at runtime")
+	assert_eq(_physical_keys(&"restart"), [KEY_R] as Array[Key])
+
+
+func test_the_end_screen_reads_restart() -> void:
+	assert_true(FileAccess.get_file_as_string(END_SCREEN_SCRIPT).contains("&\"restart\""))
 
 
 func test_fire_is_left_mouse() -> void:
