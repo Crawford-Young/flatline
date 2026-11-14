@@ -5,6 +5,8 @@ extends Node3D
 ## the nearest living tissue, ticks oxygen from the healthy tissue fraction and the run clock, and
 ## ends the run once, on the player's death or hypoxia. After the end nothing spawns, bites or
 ## steers and the player stops responding; the tree is never paused (the ride probe keeps running).
+## The RunHud shows the HUD reads every frame; at the end the EndScreen comes up, and its Restart
+## reloads the running scene (main.tscn, or the ride probe around it), a fresh launch.
 
 signal run_ended(reason: RunState.EndReason, survival_time: float)
 
@@ -31,7 +33,13 @@ var _spawn_points: Array[Vector3] = []
 var _spawn_cursor := 0
 var _pending_spawns := 0
 
+## What Restart calls; the tree's reload_current_scene (tests swap it, a reload under GUT would
+## replace the test runner).
+var reload_scene: Callable
+
 @onready var _player: Player = $Player
+@onready var _hud: RunHud = $RunHud
+@onready var _end_screen: EndScreen = $EndScreen
 @onready var _spawn: Marker3D = $LungArena/PlayerSpawn
 @onready var _chamber: Node3D = $LungArena/Sac/Chamber
 @onready var _tissue_root: Node3D = $Tissue
@@ -45,6 +53,13 @@ func _ready() -> void:
 	_place_tissue(centre)
 	for direction in SphereSpread.directions(SPAWN_POINT_COUNT, _turn(SPAWN_TURN_DEG)):
 		_spawn_points.append(centre + direction * SPAWN_RADIUS)
+	reload_scene = get_tree().reload_current_scene
+	_end_screen.restart_requested.connect(restart)
+	_show_hud()
+
+
+func _process(_delta: float) -> void:
+	_show_hud()
 
 
 func _physics_process(delta: float) -> void:
@@ -141,7 +156,17 @@ func _end(reason: RunState.EndReason) -> void:
 	_player.velocity = Vector3.ZERO
 	_player.set_physics_process(false)
 	_player.set_process_unhandled_input(false)
+	_end_screen.show_end(reason, run_state.elapsed)
 	run_ended.emit(reason, run_state.elapsed)
+
+
+func restart() -> void:
+	reload_scene.call()
+
+
+func _show_hud() -> void:
+	_hud.show_run(player_health(), _player.health.max_health, oxygen_level(), Oxygen.MAX_LEVEL,
+		wave_number(), elapsed_time())
 
 
 func _on_player_died() -> void:

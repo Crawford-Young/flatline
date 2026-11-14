@@ -29,6 +29,7 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 | Left Shift | Dash: a 0.15 s burst at 24 m/s along the swim direction (view forward, pitch included, when not swimming); 1.5 s cooldown from each dash start; hold does not repeat |
 | Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair. Each shot flashes the muzzle and kicks the view up slightly (visual only: the aim does not move); a hit marker shows around the crosshair when a shot damages something |
 | Esc | Release the cursor; click to recapture |
+| R | Restart, once the run has ended (same as the end screen's Restart button) |
 
 Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 100.0 m/s², `braking` 120.0 m/s²; dash `speed` 24.0 m/s, `duration` 0.15 s, `cooldown` 1.5 s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s; camera kick (`CameraKick`) `KICK_ANGLE` 1.0° per shot, `MAX_ANGLE` 3.0°, `RECOVERY_RATE` 18.0 /s (90% recovered in 0.128 s). Shot feedback timings: muzzle flash `MuzzleFlash.DURATION` 0.06 s (light energy 3.0, range 4 m), hit marker `HitMarker.DURATION` 0.18 s, bacterium hit reaction `Bacterium.REACTION_TIME` 0.15 s (1.25x swell, emission 2.5).
 
@@ -38,7 +39,9 @@ You defend 12 tissue units (alveoli, `scenes/tissue.tscn`): red glowing domes sp
 
 Bacteria arrive in waves (`WaveDirector`): wave 1 starts 2.0 s in with 5, each wave adds 2, one spawns every 0.8 s, and the next wave starts 4.0 s after the last one dies. They appear at 16 points 22 m from the chamber centre, never on top of each other and never within 12 m of the player. A bacterium within 8.0 m of you (`AGGRO_RADIUS` in `scripts/main.gd`) attacks you; any other goes for the nearest living tissue, and with no tissue left every bacterium hunts you.
 
-Blood oxygen (0-100) rises with the share of living tissue and falls at a constant rate: it holds while at least two thirds of the tissue lives and drains to nothing once it is all gone. The run ends when you die (100 health) or oxygen runs out; your score is the time survived. There is no HUD or end screen yet.
+Blood oxygen (0-100) rises with the share of living tissue and falls at a constant rate: it holds while at least two thirds of the tissue lives and drains to nothing once it is all gone. The run ends when you die (100 health) or oxygen runs out; your score is the time survived.
+
+The run HUD sits top-left, clear of the crosshair: health and oxygen (number and bar), the wave and the elapsed time (m:ss.s). When the run ends the chamber dims and the end screen shows why ("You died" or "Oxygen ran out"), your survival time, and one action: Restart (click it, or press R), which starts a fresh run. The cursor is freed for the button and captured again by the new run; the HUD keeps its final values under the end screen.
 
 The one enemy is a greybox green rod bacterium (`scenes/bacterium.tscn`, enemy layer 3). It swims at 5.0 m/s straight at its target (holding 1.1 m off it), bites for 10 damage every 1.0 s within 1.5 m, has 30 health (three shots), flashes and swells when hit, and is destroyed by the killing shot. Bacteria pass through each other and the player and push apart when closer than 1.2 m, so a crowd spreads round its target; they collide with the arena walls. The camera ignores them; the crosshair and shots hit them.
 
