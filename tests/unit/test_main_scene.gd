@@ -282,6 +282,9 @@ func test_hud_accessors_read_the_loop() -> void:
 	assert_eq(main.wave_number(), 0)
 	_player().apply_damage(10.0)
 	assert_eq(main.player_health(), Player.MAX_HEALTH - 10.0)
+	assert_eq(main.dash_charges(), 3)
+	assert_true(_player().dash.try_start(Vector3.RIGHT))
+	assert_eq(main.dash_charges(), 2, "a dash spends a charge")
 
 
 func test_oxygen_falls_as_tissue_dies() -> void:
@@ -404,6 +407,18 @@ func test_hud_shows_the_loop_live() -> void:
 	await wait_process_frames(1)
 	assert_eq(_hud_text("Health"), "Health 70", "it follows the next hit")
 	assert_eq(_hud_text("Time"), "Time 0:01.0", "and the clock")
+
+
+func test_hud_shows_the_dash_charges_live() -> void:
+	_hold_waves()
+	var lit := (main.get_node("RunHud/Panel/Rows/Stamina/Pip1") as Control).self_modulate
+	_player().dash.try_start(Vector3.RIGHT)
+	await wait_process_frames(1)
+	var pips := ["Pip1", "Pip2", "Pip3"].map(
+		func(n: String) -> Color: return (main.get_node("RunHud/Panel/Rows/Stamina/" + n) as Control).self_modulate)
+	assert_eq(pips[0], lit, "two charges left")
+	assert_eq(pips[1], lit)
+	assert_ne(pips[2], lit, "the spent one goes dark")
 
 
 func test_end_screen_is_hidden_during_the_run() -> void:

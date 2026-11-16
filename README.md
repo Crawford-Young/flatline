@@ -10,7 +10,7 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 
 - `just run` — play the game (no probe)
 - `just ride` — play with the capture probe on; each ride writes `captures/ride_<stamp>.json` (gitignored)
-- `just analyze` — feel numbers from the newest capture (`just analyze file=captures/ride_….json` for another): duration, samples, swim max speed (dash travel excluded) and dash peak speed, mean speed, worst time to 90% of max speed from rest, worst stop distance (both skip episodes a dash touched), dash count/shortest/longest distance/smallest gap between starts (flagged under the cooldown), shots fired
+- `just analyze` — feel numbers from the newest capture (`just analyze file=captures/ride_….json` for another): duration, samples, swim max speed (dash and carry spans excluded) and dash peak speed, mean speed, worst time to 90% of max speed from rest, worst stop distance (both skip episodes a dash or its carried speed touched), dash count/shortest/longest distance/smallest gap between starts (flagged under the min gap), a stamina replay (flags a dash with no charge or a logged charge count that disagrees; n/a before format v4), dash exit speed, shots fired
 - `just ride-scripted` — hands-off headless ride on a fixed input timeline (proves probe + analyzer end to end)
 - `just edit` — open the editor
 - `just test` — headless GUT unit tests
@@ -26,12 +26,12 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 | W / S | Swim forward / back along the camera's look direction, including pitch |
 | A / D | Strafe left / right (horizontal) |
 | Space / Ctrl | Swim up / down (world vertical) |
-| Left Shift | Dash: a 0.15 s burst at 24 m/s along the swim direction (view forward, pitch included, when not swimming); 1.5 s cooldown from each dash start; hold does not repeat |
+| Left Shift | Dash: a 0.22 s burst at 18 m/s along the swim direction (view forward, pitch included, when not swimming); each dash spends one of 3 charges (the HUD Dash pips), one comes back every 2.5 s, and the next dash waits 0.3 s from each dash start; the exit speed carries and bleeds down to swim speed; hold does not repeat |
 | Left mouse | Fire (hold to repeat at the weapon's fire rate); shots fly to the point under the crosshair. Each shot flashes the muzzle and kicks the view up slightly (visual only: the aim does not move); a hit marker shows around the crosshair when a shot damages something |
 | Esc | Release the cursor; click to recapture |
 | R | Restart, once the run has ended (same as the end screen's Restart button) |
 
-Feel tunables are the logic defaults: swim `max_speed` 8.0 m/s, `acceleration` 100.0 m/s², `braking` 120.0 m/s²; dash `speed` 24.0 m/s, `duration` 0.15 s, `cooldown` 1.5 s; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s; camera kick (`CameraKick`) `KICK_ANGLE` 1.0° per shot, `MAX_ANGLE` 3.0°, `RECOVERY_RATE` 18.0 /s (90% recovered in 0.128 s). Shot feedback timings: muzzle flash `MuzzleFlash.DURATION` 0.06 s (light energy 3.0, range 4 m), hit marker `HitMarker.DURATION` 0.18 s, bacterium hit reaction `Bacterium.REACTION_TIME` 0.15 s (1.25x swell, emission 2.5).
+Feel tunables are the logic defaults: swim `max_speed` 7.0 m/s, `acceleration` 26.0 m/s², `braking` 12.0 m/s², `overspeed_drag` 20.0 m/s² (speed above max_speed bleeds at this rate); dash `speed` 18.0 m/s, `duration` 0.22 s, `min_gap` 0.3 s; stamina 3 charges, `refill_time` 2.5 s per charge; weapon `fire_rate` 6.0 /s, `damage` 10.0, `projectile_speed` 40.0 m/s; camera kick (`CameraKick`) `KICK_ANGLE` 1.0° per shot, `MAX_ANGLE` 3.0°, `RECOVERY_RATE` 18.0 /s (90% recovered in 0.128 s). Shot feedback timings: muzzle flash `MuzzleFlash.DURATION` 0.06 s (light energy 3.0, range 4 m), hit marker `HitMarker.DURATION` 0.18 s, bacterium hit reaction `Bacterium.REACTION_TIME` 0.15 s (1.25x swell, emission 2.5).
 
 ## The run
 

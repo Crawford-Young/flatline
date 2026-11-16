@@ -15,8 +15,41 @@ const len = (v) => Math.hypot(v[0], v[1], v[2]);
 const isWishing = (s) => len(s.wish) > 1e-6;
 
 const dist = (a, b) => len([a[0] - b[0], a[1] - b[1], a[2] - b[2]]);
-/** Float slack when comparing a measured gap between dash starts against the cooldown (s). */
+/** Float slack when comparing a measured gap between dash starts against the gap rule (s). */
 const GAP_TOLERANCE = 1e-4;
+/** Speed above max_speed (m/s) beyond which a span after a dash counts as carried dash speed. */
+const CARRY_SLACK = 1e-6;
+/** Slack on a refill that is due (s), as in Stamina.DUE_EPSILON. */
+const REFILL_SLACK = 1e-4;
+
+/** Replays the stamina rules over the dash starts: charges after each dash, and dashes with none left. */
+function replayStamina(dashes, samples, header) {
+  const { charges, refill_time: refill } = header.dash;
+  let spent = 0;
+  let elapsed = 0;
+  let last = 0;
+  let empty = 0;
+  let mismatches = 0;
+  for (const d of dashes) {
+    if (spent > 0) {
+      elapsed += d.t - last;
+      while (spent > 0 && elapsed >= refill - REFILL_SLACK) {
+        spent--;
+        elapsed = Math.max(elapsed - refill, 0);
+      }
+      if (spent <= 0) elapsed = 0;
+    } else elapsed = 0;
+    last = d.t;
+    if (charges - spent <= 0) {
+      empty++;
+      continue;
+    }
+    spent++;
+    const at = samples.find((s) => s.t >= d.t - 1e-9);
+    if (at && at.stamina !== undefined && at.stamina !== charges - spent) mismatches++;
+  }
+  return { empty, mismatches };
+}
 
 export function analyze(capture) {
   const { header, samples, fires } = capture;
@@ -44,11 +77,20 @@ export function analyze(capture) {
       const dt = i === 0 ? 1 / header.tick_hz : samples[i].t - samples[i - 1].t;
       peak = Math.max(peak, dist(samples[i].pos, from) / dt);
     }
-    return { t: d.t, distance: dist(samples[end].pos, d.origin), peak };
+    return { t: d.t, distance: dist(samples[end].pos, d.origin), peak, end };
   });
+  // A dash that ends above max_speed carries its speed: those spans are dash-affected too.
+  const maxSwim = header.swim.max_speed;
+  const exits = [];
+  for (const st of dashStats) {
+    if (st.end === undefined) continue;
+    if (st.end + 1 < n) exits.push(speeds[st.end + 1]);
+    for (let i = st.end + 1; i < n && !dashSpan[i] && speeds[i] > maxSwim + CARRY_SLACK; i++) dashSpan[i] = true;
+  }
   const gaps = dashes.slice(1).map((d, i) => d.t - dashes[i].t);
   const minGap = gaps.length ? Math.min(...gaps) : null;
-  const cooldown = header.dash?.cooldown ?? 0;
+  const gapRule = header.dash?.min_gap ?? header.dash?.cooldown ?? 0;
+  const stamina = (header.version ?? 1) >= 4 && header.dash?.charges !== undefined ? replayStamina(dashes, samples, header) : null;
   const distances = dashStats.map((d) => d.distance);
 
   const spans = speeds.slice(1).filter((_, i) => !dashSpan[i + 1]);
@@ -115,8 +157,12 @@ export function analyze(capture) {
       longest: distances.length ? Math.max(...distances) : null,
       peakSpeed: dashStats.length ? Math.max(...dashStats.map((d) => d.peak)) : null,
       minGap,
-      cooldown,
-      gapOk: minGap === null || minGap >= cooldown - GAP_TOLERANCE,
+      gapRule,
+      gapOk: minGap === null || minGap >= gapRule - GAP_TOLERANCE,
+      emptyDashes: stamina ? stamina.empty : null,
+      loggedMismatches: stamina ? stamina.mismatches : null,
+      exitLowest: min(exits),
+      exitHighest: max(exits),
     },
     accel: {
       episodes: accelTimes.length,
@@ -230,13 +276,18 @@ function formatRun(r) {
 export function formatReport(r) {
   const countNote = r.headerSampleCount === r.sampleCount ? "header agrees" : `MISMATCH: header says ${r.headerSampleCount}`;
   const gapNote = r.dash.minGap === null ? "fewer than two dashes"
-    : r.dash.gapOk ? `cooldown ${fmt(r.dash.cooldown)} s respected`
-    : `MISMATCH: under the ${fmt(r.dash.cooldown)} s cooldown`;
+    : r.dash.gapOk ? `min gap ${fmt(r.dash.gapRule)} s respected`
+    : `MISMATCH: under the ${fmt(r.dash.gapRule)} s min gap`;
+  const d = r.dash;
+  const chargeNote = d.emptyDashes === null ? `n/a (format v${r.version} capture: single cooldown)`
+    : d.emptyDashes > 0 ? `MISMATCH: ${d.emptyDashes} of ${d.count} dashes had no charge`
+    : d.loggedMismatches > 0 ? `MISMATCH: logged stamina differs from the replay at ${d.loggedMismatches} of ${d.count} dashes`
+    : `never dashed with zero charges (${r.dashTunables.charges} charges, ${fmt(r.dashTunables.refill_time)} s refill; logged stamina agrees at ${d.count} dashes)`;
   return [
     `duration          ${fmt(r.duration, 2)} s @ ${r.tickHz} Hz`,
     `samples            ${r.sampleCount} (${countNote})`,
     `tunables           swim ${JSON.stringify(r.swim)} weapon ${JSON.stringify(r.weapon)} dash ${JSON.stringify(r.dashTunables)}`,
-    `swim max speed     ${fmt(r.maxSpeed)} m/s from position deltas, dash spans excluded (logged velocity max ${fmt(r.maxLoggedSpeed)}, includes dashes)`,
+    `swim max speed     ${fmt(r.maxSpeed)} m/s from position deltas, dash and carry spans excluded (logged velocity max ${fmt(r.maxLoggedSpeed)}, includes dashes)`,
     `dash peak speed    ${fmt(r.dash.peakSpeed)} m/s`,
     `mean speed         ${fmt(r.meanSpeed)} m/s (all ticks, dashes included)`,
     `time to 90% max    worst ${fmt(r.accel.worst)} s, best ${fmt(r.accel.best)} s over ${r.accel.episodes} from-rest presses (${r.accel.incomplete} released early, ${r.accel.dashExcluded} dash-affected skipped)`,
@@ -244,6 +295,8 @@ export function formatReport(r) {
     `dashes             ${r.dash.count}`,
     `dash distance      shortest ${fmt(r.dash.shortest)} m, longest ${fmt(r.dash.longest)} m (start tick to the tick it ends)`,
     `dash start gap     smallest ${fmt(r.dash.minGap)} s (${gapNote})`,
+    `dash charges       ${chargeNote}`,
+    `dash exit speed    lowest ${fmt(d.exitLowest)}, highest ${fmt(d.exitHighest)} m/s (first tick after each dash)`,
     `shots fired        ${r.shots}`,
     ...formatRun(r),
   ].join("\n");

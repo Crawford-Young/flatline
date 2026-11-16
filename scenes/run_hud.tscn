@@ -28,6 +28,13 @@ bg_color = Color(0.95, 0.3, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_oxygen_fill"]
 bg_color = Color(0.35, 0.78, 1, 1)
 
+[sub_resource type="StyleBoxFlat" id="Style_pip"]
+bg_color = Color(1, 1, 1, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
 [node name="RunHud" type="CanvasLayer"]
 layer = 2
 script = ExtResource("1_hud")
@@ -75,6 +82,40 @@ theme_override_styles/fill = SubResource("Style_oxygen_fill")
 step = 0.0
 value = 100.0
 show_percentage = false
+
+[node name="Stamina" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Dash" type="Label" parent="Panel/Rows/Stamina"]
+layout_mode = 2
+mouse_filter = 2
+text = "Dash"
+
+[node name="Pip1" type="Panel" parent="Panel/Rows/Stamina"]
+self_modulate = Color(0.55, 1, 0.65, 1)
+custom_minimum_size = Vector2(28, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_pip")
+
+[node name="Pip2" type="Panel" parent="Panel/Rows/Stamina"]
+self_modulate = Color(0.55, 1, 0.65, 1)
+custom_minimum_size = Vector2(28, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_pip")
+
+[node name="Pip3" type="Panel" parent="Panel/Rows/Stamina"]
+self_modulate = Color(0.55, 1, 0.65, 1)
+custom_minimum_size = Vector2(28, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/panel = SubResource("Style_pip")
 
 [node name="Wave" type="Label" parent="Panel/Rows"]
 layout_mode = 2
