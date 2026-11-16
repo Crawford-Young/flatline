@@ -35,7 +35,7 @@ Feel tunables are the logic defaults: swim `max_speed` 7.0 m/s, `acceleration` 2
 
 ## The run
 
-You defend 12 tissue units (alveoli, `scenes/tissue.tscn`): red glowing domes spread evenly over the whole chamber wall, each with 50 health. Eaten tissue darkens; dead tissue goes dark grey and collapses flat. Tissue has no collision, so shots pass through it to the wall (you cannot hurt it).
+You defend 12 tissue units (alveoli, `scenes/tissue.tscn`): red glowing domes spread evenly over the whole chamber wall, each with 150 health (15 bites). Eaten tissue darkens; dead tissue goes dark grey and collapses flat. Tissue has no collision, so shots pass through it to the wall (you cannot hurt it).
 
 Bacteria arrive in waves (`WaveDirector`): wave 1 starts 2.0 s in with 5, each wave adds 2, one spawns every 0.8 s, and the next wave starts 4.0 s after the last one dies. They appear at 16 points 22 m from the chamber centre, never on top of each other and never within 12 m of the player. A bacterium within 8.0 m of you (`AGGRO_RADIUS` in `scripts/main.gd`) attacks you; any other goes for the nearest living tissue, and with no tissue left every bacterium hunts you.
 
