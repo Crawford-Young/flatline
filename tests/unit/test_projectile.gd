@@ -96,3 +96,13 @@ func test_expires_after_max_lifetime_in_open_space() -> void:
 	for i in 10:
 		p._physics_process(TICK)
 	assert_true(p.is_queued_for_deletion(), "freed once max_lifetime elapses")
+
+
+func test_its_lifetime_keeps_the_range_at_120_m_whatever_the_speed() -> void:
+	var p: Node3D = PROJECTILE.instantiate()
+	p.setup(Vector3.ZERO, Vector3.FORWARD, 90.0, 1.0, RID())
+	assert_almost_eq(p.max_lifetime * p.speed, 120.0, 0.0001)
+	assert_almost_eq(p.max_lifetime, 4.0 / 3.0, 0.0001, "1.33 s at 90 m/s")
+	p.setup(Vector3.ZERO, Vector3.FORWARD, 40.0, 1.0, RID())
+	assert_almost_eq(p.max_lifetime, 3.0, 0.0001)
+	p.free()

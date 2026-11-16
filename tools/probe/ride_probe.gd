@@ -1,7 +1,7 @@
 extends Node
 ## Capture probe for feel rides (`just ride`). Instances the game unchanged and records, from the
-## outside, the player every physics tick (motion plus dash charges, health, oxygen, wave, live
-## bacteria and living tissue), every shot and dash, and the run's events: wave starts, bacterium spawns, shot
+## outside, the player every physics tick (motion plus dash charges, rounds left, health, oxygen, wave, live
+## bacteria and living tissue), every shot and dash, and the run's events: reloads, wave starts, bacterium spawns, shot
 ## hits, kills, bites on the player and tissue, tissue deaths and the run end. Writes one JSON
 ## capture per run to res://captures/: when the probe leaves the tree, or when the run clock starts
 ## over under it (a restart that keeps the probe). `-- --scripted` adds the scripted headless ride
@@ -36,6 +36,7 @@ func _ready() -> void:
 	_bacteria_root = _main.get_node("Bacteria")
 	_player.fired.connect(_on_fired)
 	_player.dashed.connect(_on_dashed)
+	_player.reload_started.connect(_on_reload_started)
 	_main.run_ended.connect(_on_run_ended)
 	_main.child_entered_tree.connect(_on_main_child)
 	_bacteria_root.child_entered_tree.connect(_on_bacterium_spawned)
@@ -63,7 +64,8 @@ func _physics_process(_delta: float) -> void:
 	_poll_tissue()
 	_capture.add_sample(_now(), _player.global_position, _player.velocity, _player.wish_dir,
 		_player.yaw, _player.pitch, _main.player_health(), _main.oxygen_level(), _main.wave_number(),
-		_live_bacteria(), _main.tissue_field.living_indices().size(), _main.dash_charges())
+		_live_bacteria(), _main.tissue_field.living_indices().size(), _main.dash_charges(),
+		_player.weapon.rounds_left())
 	_tick += 1
 
 
@@ -127,6 +129,10 @@ func _on_fired(origin: Vector3, direction: Vector3) -> void:
 
 func _on_dashed(origin: Vector3, direction: Vector3) -> void:
 	_capture.add_dash(_now(), origin, direction)
+
+
+func _on_reload_started(manual: bool) -> void:
+	_capture.add_reload(_now(), manual)
 
 
 func _on_run_ended(reason: RunState.EndReason, survival_time: float) -> void:

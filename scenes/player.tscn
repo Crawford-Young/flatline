@@ -123,12 +123,14 @@ surface_material_override/0 = SubResource("Material_body")
 [node name="WeaponArm" type="Node3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 0.4, 0)
 
-[node name="ArmRight" type="MeshInstance3D" parent="Body/WeaponArm"]
+[node name="Kickback" type="Node3D" parent="Body/WeaponArm"]
+
+[node name="ArmRight" type="MeshInstance3D" parent="Body/WeaponArm/Kickback"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.25)
 mesh = SubResource("Mesh_arm_right")
 surface_material_override/0 = SubResource("Material_body")
 
-[node name="Weapon" type="MeshInstance3D" parent="Body/WeaponArm"]
+[node name="Weapon" type="MeshInstance3D" parent="Body/WeaponArm/Kickback"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.7)
 mesh = SubResource("Mesh_weapon")
 surface_material_override/0 = SubResource("Material_weapon")

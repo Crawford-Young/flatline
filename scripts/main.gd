@@ -171,6 +171,8 @@ func restart() -> void:
 func _show_hud() -> void:
 	_hud.show_run(player_health(), _player.health.max_health, oxygen_level(), Oxygen.MAX_LEVEL,
 		wave_number(), elapsed_time(), dash_charges(), _player.dash.stamina.max_charges)
+	var weapon := _player.weapon
+	_hud.show_ammo(weapon.rounds_left(), weapon.magazine_size, weapon.is_reloading(), weapon.reload_progress())
 
 
 func _on_player_died() -> void:

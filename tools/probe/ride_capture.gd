@@ -1,13 +1,13 @@
 extends RefCounted
 ## The ride probe's capture document: header (tunables in effect, tick rate, sample count), one
 ## sample per physics tick (player motion, dash stamina and run state), every fire and dash, and the run's events
-## (wave starts, spawns, shot hits, kills, damage to the player and tissue, tissue deaths, run end),
+## (wave starts, spawns, shot hits, reloads, kills, damage to the player and tissue, tissue deaths, run end),
 ## each stamped with simulated time t. Serialises to JSON for analyze-ride.mjs.
 
 const PROBE_NAME := "ride_probe"
-## v4: swim overspeed_drag and the dash stamina (min_gap, charges, refill_time) replace the
-## dash cooldown in the header; every sample carries the stamina charge count.
-const FORMAT_VERSION := 4
+## v5: the header weapon gains magazine_size and reload_time; every sample carries `ammo` (rounds
+## left) and every reload start is a `reload` event (manual or automatic). v4 added the stamina.
+const FORMAT_VERSION := 5
 
 var _header: Dictionary
 var _samples: Array[Dictionary] = []
@@ -27,7 +27,9 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 		"swim": {
 			"max_speed": swim.max_speed, "acceleration": swim.acceleration, "braking": swim.braking,
 			"overspeed_drag": swim.overspeed_drag},
-		"weapon": {"fire_rate": weapon.fire_rate, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed},
+		"weapon": {
+			"fire_rate": weapon.fire_rate, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed,
+			"magazine_size": weapon.magazine_size, "reload_time": weapon.reload_time},
 		"dash": {
 			"speed": dash.speed, "duration": dash.duration, "min_gap": dash.min_gap,
 			"charges": dash.stamina.max_charges, "refill_time": dash.stamina.refill_time},
@@ -49,12 +51,12 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 
 
 func add_sample(t: float, pos: Vector3, vel: Vector3, wish: Vector3, yaw: float, pitch: float,
-		health: float, oxygen: float, wave: int, bacteria: int, tissue: int, stamina: int) -> void:
+		health: float, oxygen: float, wave: int, bacteria: int, tissue: int, stamina: int, ammo: int) -> void:
 	_samples.append({
 		"t": t, "pos": _vec(pos), "vel": _vec(vel), "speed": vel.length(),
 		"wish": _vec(wish), "yaw": yaw, "pitch": pitch,
 		"health": health, "oxygen": oxygen, "wave": wave, "bacteria": bacteria, "tissue": tissue,
-		"stamina": stamina})
+		"stamina": stamina, "ammo": ammo})
 
 
 func add_fire(t: float, origin: Vector3, direction: Vector3) -> void:
@@ -63,6 +65,11 @@ func add_fire(t: float, origin: Vector3, direction: Vector3) -> void:
 
 func add_dash(t: float, origin: Vector3, direction: Vector3) -> void:
 	_dashes.append({"t": t, "origin": _vec(origin), "dir": _vec(direction)})
+
+
+## `manual`: from the reload key; false for the reload the emptying shot started.
+func add_reload(t: float, manual: bool) -> void:
+	_events.append({"t": t, "type": "reload", "manual": manual})
 
 
 func add_wave_start(t: float, wave: int) -> void:

@@ -33,7 +33,7 @@ func _physical_keys(action: StringName) -> Array[Key]:
 
 func test_player_reads_the_full_control_set() -> void:
 	var names := _actions_read_by_player()
-	for expected in ["swim_forward", "swim_back", "swim_left", "swim_right", "swim_up", "swim_down", "fire", "dash", "release_mouse"]:
+	for expected in ["swim_forward", "swim_back", "swim_left", "swim_right", "swim_up", "swim_down", "fire", "dash", "reload", "release_mouse"]:
 		assert_has(names, expected)
 
 
@@ -56,6 +56,7 @@ func test_keyboard_bindings() -> void:
 	assert_eq(_physical_keys(&"swim_down"), [KEY_CTRL] as Array[Key])
 	assert_eq(_physical_keys(&"dash"), [KEY_SHIFT] as Array[Key])
 	assert_eq(_physical_keys(&"release_mouse"), [KEY_ESCAPE] as Array[Key])
+	assert_eq(_physical_keys(&"reload"), [KEY_R] as Array[Key], "shares R with restart: test_main_scene pins they never both act")
 
 
 func test_restart_is_declared_and_bound_to_r() -> void:

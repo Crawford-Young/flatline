@@ -3,7 +3,8 @@ extends CharacterBody3D
 ## The white blood cell. Reads input and the mouse look, builds the wish direction, and lets
 ## SwimMotion (or Dash while a dash is active) own the velocity (a dash's exit speed carries into
 ## SwimMotion, which bleeds it into a glide); dashes spend Dash's stamina charges; fires Weapon-gated projectiles at the point under the crosshair.
-## Every shot flashes the muzzle and kicks the view; a shot that damages something shows the hit marker.
+## Every shot spends a Weapon round (R reloads; the emptying shot reloads by itself), flashes the muzzle,
+## kicks the view and snaps the arm model back (ArmKick); a shot that damages something shows the hit marker.
 ## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
 ## The camera pivot trails the head (CameraFollow) in the physics tick, before the aim reads the view, so
 ## the shots go where the lagged picture's crosshair is; mouse look turns the pivot instantly.
@@ -12,6 +13,8 @@ extends CharacterBody3D
 
 signal fired(origin: Vector3, direction: Vector3)
 signal dashed(origin: Vector3, direction: Vector3)
+## A reload began: manual from the reload key, else the shot that emptied the magazine.
+signal reload_started(manual: bool)
 signal died
 
 const PROJECTILE := preload("res://scenes/projectile.tscn")
@@ -27,6 +30,7 @@ var swim := SwimMotion.new()
 var weapon := Weapon.new()
 var dash := Dash.new()
 var camera_kick := CameraKick.new()
+var arm_kick := ArmKick.new()
 var camera_follow := CameraFollow.new()
 var motion_feel := MotionFeel.new()
 var wish_dir := Vector3.ZERO
@@ -34,12 +38,14 @@ var yaw := 0.0
 var pitch := 0.0
 var aim_point := Vector3.ZERO  ## world point under the crosshair, refreshed every physics tick
 var _dash_was_down := false
+var _reload_was_down := false
 var _shoulder_reach := 0.0  ## the scene's right-shoulder offset of the spring arm origin
 var _head := Vector3.ZERO  ## the scene's pivot offset: where the camera pivot rests on the player
 
 @onready var _body: Node3D = $Body
 @onready var _weapon_arm: Node3D = $Body/WeaponArm
 @onready var _muzzle: Marker3D = $Body/WeaponArm/Muzzle
+@onready var _kickback: Node3D = $Body/WeaponArm/Kickback  ## the arm and gun model: kicked, never aimed from
 @onready var _pivot: Node3D = $CameraPivot
 @onready var _arm: SpringArm3D = $CameraPivot/SpringArm3D
 @onready var _view: Node3D = $CameraPivot/SpringArm3D/CameraMount  ## unkicked view: the aim reads this
@@ -70,6 +76,7 @@ func _unhandled_input(event: InputEvent) -> void:
 ## The kick decays per rendered frame so the recovery is smooth at any frame rate.
 func _process(delta: float) -> void:
 	camera_kick.tick(delta)
+	arm_kick.tick(delta)
 	_show_kick()
 
 
@@ -94,8 +101,14 @@ func _physics_process(delta: float) -> void:
 	update_shoulder()
 	_update_aim()
 	weapon.tick(delta)
+	var reload_down := Input.is_action_pressed(&"reload")
+	if reload_down and not _reload_was_down and weapon.try_reload():
+		reload_started.emit(true)
+	_reload_was_down = reload_down
 	if Input.is_action_pressed(&"fire") and weapon.try_fire():
 		_fire()
+		if weapon.is_reloading():
+			reload_started.emit(false)
 
 
 func set_look(new_yaw: float, new_pitch: float) -> void:
@@ -167,13 +180,17 @@ func _fire() -> void:
 	get_parent().add_child(shot)
 	_muzzle_flash.flash()
 	camera_kick.kick()
+	arm_kick.kick()
 	_show_kick()
 	fired.emit(origin, direction)
 
 
-## Tilts only the rendering camera; its mount, and so the aim, the weapon arm and the shots, stay put.
+## Tilts only the rendering camera and slides back only the arm model and the flash; the mount, the
+## WeaponArm and its Muzzle, and so the aim and the shots, stay put.
 func _show_kick() -> void:
 	_camera.rotation.x = camera_kick.angle
+	_kickback.position.z = arm_kick.offset
+	_muzzle_flash.position.z = arm_kick.offset
 
 
 func _on_shot_damaged(_collider: Object, _amount: float) -> void:

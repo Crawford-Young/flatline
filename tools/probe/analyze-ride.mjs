@@ -179,6 +179,7 @@ export function analyze(capture) {
       worst_from_speed: worstStop ? worstStop.fromSpeed : null,
     },
     shots: fires.length,
+    reloads: analyzeReloads(capture),
     version: header.version ?? 1,
     run: analyzeRun(capture),
   };
@@ -247,6 +248,14 @@ export function analyzeRun(capture) {
   };
 }
 
+/** Reload starts from a format-5 capture's events, manual and automatic (null before v5). */
+export function analyzeReloads(capture) {
+  if ((capture.header.version ?? 1) < 5) return null;
+  const reloads = (capture.events ?? []).filter((e) => e.type === "reload");
+  const manual = reloads.filter((e) => e.manual).length;
+  return { count: reloads.length, manual, automatic: reloads.length - manual };
+}
+
 const fmt = (v, digits = 3) => (v === null ? "n/a" : v.toFixed(digits));
 
 function formatRun(r) {
@@ -298,6 +307,7 @@ export function formatReport(r) {
     `dash charges       ${chargeNote}`,
     `dash exit speed    lowest ${fmt(d.exitLowest)}, highest ${fmt(d.exitHighest)} m/s (first tick after each dash)`,
     `shots fired        ${r.shots}`,
+    `reloads            ${r.reloads ? `${r.reloads.count} (${r.reloads.manual} manual, ${r.reloads.automatic} automatic)` : "n/a (no reload data before format v5)"}`,
     ...formatRun(r),
   ].join("\n");
 }

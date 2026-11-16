@@ -30,7 +30,7 @@ func _capture(tick_hz: int, started: String, aggro_radius: float) -> RideCapture
 
 
 func _sample(t: float) -> void:
-	capture.add_sample(t, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0, 100.0, 100.0, 0, 0, 12, 3)
+	capture.add_sample(t, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0, 100.0, 100.0, 0, 0, 12, 3, 20)
 
 
 func test_empty_capture_has_header_and_zero_samples() -> void:
@@ -46,6 +46,8 @@ func test_empty_capture_has_header_and_zero_samples() -> void:
 func test_header_records_tunables_in_effect() -> void:
 	swim.max_speed = 9.5
 	weapon.fire_rate = 3.0
+	weapon.magazine_size = 30
+	weapon.reload_time = 2.0
 	dash.speed = 30.0
 	dash.duration = 0.2
 	dash.min_gap = 0.4
@@ -55,7 +57,8 @@ func test_header_records_tunables_in_effect() -> void:
 	var h: Dictionary = _capture(120, "x", 8.0).to_dict().header
 	assert_eq(h.swim, {"max_speed": 9.5, "acceleration": swim.acceleration, "braking": swim.braking,
 		"overspeed_drag": 15.0})
-	assert_eq(h.weapon, {"fire_rate": 3.0, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed})
+	assert_eq(h.weapon, {"fire_rate": 3.0, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed,
+		"magazine_size": 30, "reload_time": 2.0})
 	assert_eq(h.dash, {"speed": 30.0, "duration": 0.2, "min_gap": 0.4, "charges": 4, "refill_time": 3.0})
 
 
@@ -80,8 +83,8 @@ func test_header_records_run_tunables_in_effect() -> void:
 	assert_eq(h.player, {"max_health": 80.0})
 
 
-func test_format_version_is_four_with_dashes_and_events() -> void:
-	assert_eq(capture.to_dict().header.version, 4)
+func test_format_version_is_five_with_dashes_and_events() -> void:
+	assert_eq(capture.to_dict().header.version, 5)
 	assert_eq(capture.to_dict().dashes.size(), 0)
 	assert_eq(capture.to_dict().events.size(), 0)
 
@@ -92,13 +95,13 @@ func test_dash_event_records_time_origin_and_direction() -> void:
 
 
 func test_sample_records_state_and_derived_speed() -> void:
-	capture.add_sample(0.5, Vector3(1, 2, 3), Vector3(3, 0, 4), Vector3(0, 0, -1), 0.25, -0.1, 70.0, 88.5, 2, 4, 11, 1)
+	capture.add_sample(0.5, Vector3(1, 2, 3), Vector3(3, 0, 4), Vector3(0, 0, -1), 0.25, -0.1, 70.0, 88.5, 2, 4, 11, 1, 17)
 	var doc := capture.to_dict()
 	assert_eq(doc.header.sample_count, 1)
 	assert_eq(doc.samples[0], {
 		"t": 0.5, "pos": [1.0, 2.0, 3.0], "vel": [3.0, 0.0, 4.0], "speed": 5.0,
 		"wish": [0.0, 0.0, -1.0], "yaw": 0.25, "pitch": -0.1,
-		"health": 70.0, "oxygen": 88.5, "wave": 2, "bacteria": 4, "tissue": 11, "stamina": 1})
+		"health": 70.0, "oxygen": 88.5, "wave": 2, "bacteria": 4, "tissue": 11, "stamina": 1, "ammo": 17})
 
 
 func test_fire_event_records_time_origin_and_direction() -> void:
@@ -111,6 +114,8 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 	capture.add_spawn(2.0, 0, Vector3(1, 2, 3), 1)
 	capture.add_hit(3.5, "bacterium", 10.0, 0)
 	capture.add_kill(4.0, 0)
+	capture.add_reload(4.5, true)
+	capture.add_reload(4.75, false)
 	capture.add_player_damage(5.0, 10.0, 90.0)
 	capture.add_tissue_damage(6.0, 4, 10.0, 40.0)
 	capture.add_tissue_death(7.0, 4)
@@ -120,6 +125,8 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 		{"t": 2.0, "type": "spawn", "id": 0, "pos": [1.0, 2.0, 3.0], "wave": 1},
 		{"t": 3.5, "type": "hit", "target": "bacterium", "damage": 10.0, "id": 0},
 		{"t": 4.0, "type": "kill", "id": 0},
+		{"t": 4.5, "type": "reload", "manual": true},
+		{"t": 4.75, "type": "reload", "manual": false},
 		{"t": 5.0, "type": "player_damage", "amount": 10.0, "health": 90.0},
 		{"t": 6.0, "type": "tissue_damage", "unit": 4, "amount": 10.0, "health": 40.0},
 		{"t": 7.0, "type": "tissue_death", "unit": 4},

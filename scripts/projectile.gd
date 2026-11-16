@@ -4,7 +4,9 @@ extends Node3D
 
 signal damaged(collider: Object, amount: float)
 
-const DEFAULT_LIFETIME := 3.0  ## s; 120 m at 40 m/s, twice the arena's width
+const RANGE := 120.0  ## m a shot flies before it expires: twice the arena's width
+const MIN_SPEED := 0.01  ## m/s; keeps the lifetime finite for a still shot
+const DEFAULT_LIFETIME := RANGE / 90.0  ## s before setup sets it from the speed (1.33 s at 90 m/s)
 
 var direction := Vector3.FORWARD
 var speed := 0.0
@@ -20,6 +22,7 @@ func setup(origin: Vector3, dir: Vector3, projectile_speed: float, projectile_da
 	position = origin
 	direction = dir.normalized()
 	speed = projectile_speed
+	max_lifetime = RANGE / maxf(speed, MIN_SPEED)  # the range holds whatever the speed is tuned to
 	damage = projectile_damage
 	_shooter = shooter
 
