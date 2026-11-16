@@ -5,6 +5,9 @@ extends CharacterBody3D
 ## SwimMotion, which bleeds it into a glide); dashes spend Dash's stamina charges; fires Weapon-gated projectiles at the point under the crosshair.
 ## Every shot flashes the muzzle and kicks the view; a shot that damages something shows the hit marker.
 ## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
+## The camera pivot trails the head (CameraFollow) in the physics tick, before the aim reads the view, so
+## the shots go where the lagged picture's crosshair is; mouse look turns the pivot instantly.
+## MotionFeel widens the FOV with speed, rolls the Camera3D into a strafe and banks the Body model.
 ## Enemies hurt it through apply_damage; `died` fires once when its Health runs out.
 
 signal fired(origin: Vector3, direction: Vector3)
@@ -14,7 +17,8 @@ signal died
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
 const AIM_DISTANCE := 500.0  ## far point used when nothing is under the crosshair
-const SHOULDER_CLEARANCE := 0.3  ## gap kept between the arm origin and a wall on the right (arm sphere radius 0.25)
+## gap kept between a wall and the arm origin on the right, or the trailing pivot behind (arm sphere radius 0.25)
+const SHOULDER_CLEARANCE := 0.3
 const AIM_MASK := 0xFFFFFFFF  ## every layer: the world and the enemy layer (the camera arm sees the world only)
 const MAX_HEALTH := 100.0  ## hit points
 
@@ -23,12 +27,15 @@ var swim := SwimMotion.new()
 var weapon := Weapon.new()
 var dash := Dash.new()
 var camera_kick := CameraKick.new()
+var camera_follow := CameraFollow.new()
+var motion_feel := MotionFeel.new()
 var wish_dir := Vector3.ZERO
 var yaw := 0.0
 var pitch := 0.0
 var aim_point := Vector3.ZERO  ## world point under the crosshair, refreshed every physics tick
 var _dash_was_down := false
 var _shoulder_reach := 0.0  ## the scene's right-shoulder offset of the spring arm origin
+var _head := Vector3.ZERO  ## the scene's pivot offset: where the camera pivot rests on the player
 
 @onready var _body: Node3D = $Body
 @onready var _weapon_arm: Node3D = $Body/WeaponArm
@@ -44,6 +51,9 @@ var _shoulder_reach := 0.0  ## the scene's right-shoulder offset of the spring a
 func _ready() -> void:
 	_arm.add_excluded_object(get_rid())
 	_shoulder_reach = _arm.position.x
+	_head = _pivot.position
+	motion_feel.max_speed = swim.max_speed
+	motion_feel.dash_speed = dash.speed
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -79,6 +89,8 @@ func _physics_process(delta: float) -> void:
 	else:
 		velocity = swim.step(velocity, wish_dir, delta)
 	move_and_slide()
+	_follow_view(delta)
+	_show_motion(delta)
 	update_shoulder()
 	_update_aim()
 	weapon.tick(delta)
@@ -104,6 +116,31 @@ func update_shoulder() -> void:
 	if not hit.is_empty():
 		reach = clampf(from.distance_to(hit.position) - SHOULDER_CLEARANCE, 0.0, _shoulder_reach)
 	_arm.position.x = reach
+
+
+## Trails the camera pivot behind the head. It runs in the physics tick before the aim reads the view,
+## so the crosshair ray, the weapon arm and the shots use the same lagged view the frame shows. A trail
+## that would cross a wall is pulled back toward the head, so the arm never starts inside one.
+func _follow_view(delta: float) -> void:
+	var head := global_transform * _head
+	var at := camera_follow.step(head, delta)
+	var query := PhysicsRayQueryParameters3D.create(head, at, _arm.collision_mask, [get_rid()])
+	var hit := get_world_3d().direct_space_state.intersect_ray(query)
+	if not hit.is_empty():
+		at = head + (at - head).normalized() * maxf(head.distance_to(hit.position) - SHOULDER_CLEARANCE, 0.0)
+		camera_follow.snap(at)
+	_pivot.global_position = at
+
+
+## Eases the speed FOV, the strafe roll and the body bank from the velocity in view space. The roll
+## turns only the rendering camera, about its lens axis, so the screen centre stays on the aim ray; the
+## bank lands before _update_aim re-points the weapon arm, so the arm and muzzle match the picture.
+func _show_motion(delta: float) -> void:
+	motion_feel.tick(_pivot.global_basis.inverse() * velocity, delta)
+	_camera.fov = motion_feel.fov
+	_camera.rotation.z = -motion_feel.roll  # a negative z turn tips the top to the right
+	_body.rotation.x = -motion_feel.bank.y  # a negative x turn tips the top forward (-Z)
+	_body.rotation.z = -motion_feel.bank.x
 
 
 ## Emits died once, on the killing blow; what follows a death is up to whoever listens.

@@ -630,6 +630,162 @@ func test_camera_arm_and_shoulder_ray_ignore_enemies() -> void:
 	assert_almost_eq(arm.get_hit_length(), arm.spring_length, 0.01, "the arm does not shorten for an enemy")
 
 
+## Where the pivot would sit with no lag: the scene's head-height point on the player.
+func _rest_pivot() -> Vector3:
+	return player.global_position + Vector3(0, 0.8, 0)
+
+
+## Moves the player a fixed step per tick (no input), so the trail does not depend on the frame delta.
+func _carry(step: Vector3, n: int) -> void:
+	for i in n:
+		player.global_position += step
+		_ticks(1)
+
+
+func test_camera_pivot_trails_the_player_then_settles_back() -> void:
+	var pivot: Node3D = player.get_node("CameraPivot")
+	_ticks(1)
+	assert_almost_eq(pivot.global_position, _rest_pivot(), Vector3.ONE * EPS, "at rest the pivot is on the head")
+	_carry(Vector3(0, 0, -0.1), 30)  # 6 m/s
+	var lag := pivot.global_position - _rest_pivot()
+	var k := exp(-tick / CameraFollow.TIME_CONSTANT)
+	assert_almost_eq(lag.z, 0.1 * k / (1.0 - k), 0.01, "trails behind at the steady-state follow lag")
+	assert_lt(lag.z, CameraFollow.MAX_TRAIL + EPS)
+	_ticks(120)
+	assert_almost_eq(pivot.global_position, _rest_pivot(), Vector3.ONE * 0.001, "catches up once the player stops")
+
+
+func test_a_dash_cannot_outrun_the_camera() -> void:
+	var pivot: Node3D = player.get_node("CameraPivot")
+	_ticks(1)
+	_carry(Vector3(0.3, 0, 0), 20)  # 18 m/s
+	assert_almost_eq(pivot.global_position.distance_to(_rest_pivot()), CameraFollow.MAX_TRAIL, 0.0001, "held at the cap")
+	assert_lt(pivot.global_position.x, _rest_pivot().x, "behind the dash")
+
+
+func test_mouse_look_is_instant_while_the_pivot_trails() -> void:
+	var pivot: Node3D = player.get_node("CameraPivot")
+	_ticks(1)
+	_carry(Vector3(0, 0, -0.1), 10)
+	var trailed := pivot.global_position
+	player.set_look(0.9, -0.3)
+	assert_almost_eq(pivot.rotation, Vector3(-0.3, 0.9, 0.0), Vector3.ONE * EPS, "no lag on yaw or pitch")
+	assert_almost_eq(pivot.global_position, trailed, Vector3.ONE * EPS, "turning does not move the pivot")
+	_ticks(1)
+	assert_almost_eq(pivot.rotation, Vector3(-0.3, 0.9, 0.0), Vector3.ONE * EPS, "the follow never rotates it")
+
+
+func test_lagged_pivot_never_starts_inside_a_wall() -> void:
+	var wall := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(10.0, 10.0, 0.2)
+	shape.shape = box
+	wall.add_child(shape)
+	add_child_autofree(wall)
+	wall.global_position = Vector3(0, 0, 0.7)  # face at z 0.6, inside the 0.7 m trail behind the head
+	await wait_physics_frames(2)
+	var pivot: Node3D = player.get_node("CameraPivot")
+	player.camera_follow.snap(_rest_pivot() + Vector3(0, 0, 1.5))
+	_ticks(1)
+	assert_lt(pivot.global_position.z, 0.6 - 0.2, "pulled to the open side of the wall, with clearance")
+	assert_gte(pivot.global_position.z, _rest_pivot().z - EPS, "never past the head")
+	assert_almost_eq(player.camera_follow.position, pivot.global_position, Vector3.ONE * EPS, "the follow resumes from there")
+	var camera: Camera3D = player.get_node(CAMERA)
+	await wait_physics_frames(2)
+	assert_lt(camera.global_position.z, 0.6, "the arm cannot carry the camera through the wall")
+
+
+func test_fov_widens_with_speed_without_popping() -> void:
+	var camera: Camera3D = player.get_node(CAMERA)
+	_ticks(1)
+	assert_almost_eq(camera.fov, MotionFeel.REST_FOV, EPS, "75 at rest")
+	Input.action_press(&"swim_forward")
+	_ticks(180)
+	assert_almost_eq(camera.fov, MotionFeel.SWIM_FOV, 0.01, "79 at max swim speed")
+	Input.action_press(&"dash")
+	_ticks(1)
+	assert_lt(camera.fov, MotionFeel.SWIM_FOV + 1.0, "eased: one tick into the dash is far from 87")
+	_ticks(12)
+	assert_gt(camera.fov, MotionFeel.SWIM_FOV + 2.0, "widening toward the dash fov")
+	assert_lt(camera.fov, MotionFeel.DASH_FOV + EPS)
+	assert_almost_eq(camera.fov, player.motion_feel.fov, EPS)
+
+
+func test_strafe_rolls_only_the_rendering_camera_into_the_swim() -> void:
+	var camera: Camera3D = player.get_node(CAMERA)
+	var mount: Node3D = player.get_node(MOUNT)
+	Input.action_press(&"swim_right")
+	_ticks(120)
+	var right := mount.global_basis.x
+	assert_gt(camera.global_basis.y.dot(right), 0.0, "the camera's top tips into a rightward swim")
+	assert_almost_eq(camera.global_basis.y.angle_to(mount.global_basis.y), MotionFeel.MAX_ROLL, 0.0005, "2 degrees")
+	assert_almost_eq(camera.global_basis.z, mount.global_basis.z, Vector3.ONE * EPS, "a roll about the lens axis")
+	assert_almost_eq(mount.global_basis.y, (player.get_node("CameraPivot") as Node3D).global_basis.y,
+		Vector3.ONE * EPS, "the mount, and so the aim, stays level")
+	Input.action_release(&"swim_right")
+	Input.action_press(&"swim_left")
+	_ticks(180)
+	assert_lt(camera.global_basis.y.dot(right), 0.0, "and the other way for a leftward swim")
+
+
+func test_body_banks_toward_its_velocity_and_levels_at_rest() -> void:
+	var body: Node3D = player.get_node("Body")
+	player.set_look(0.6, 0.0)
+	var forward := SwimControls.wish_direction(0.6, 0.0, 1.0, 0.0, 0.0)
+	var right := SwimControls.wish_direction(0.6, 0.0, 0.0, 1.0, 0.0)
+	Input.action_press(&"swim_forward")
+	_ticks(120)
+	assert_almost_eq(body.global_basis.y.angle_to(Vector3.UP), MotionFeel.MAX_BANK, 0.001, "12 degrees at max speed")
+	assert_gt(body.global_basis.y.dot(forward), 0.0, "leans forward into a forward swim")
+	assert_almost_eq(body.global_basis.y.dot(right), 0.0, 0.001)
+	Input.action_release(&"swim_forward")
+	Input.action_press(&"swim_right")
+	_ticks(180)
+	assert_gt(body.global_basis.y.dot(right), 0.0, "leans right into a rightward swim")
+	assert_almost_eq(body.global_basis.y.dot(forward), 0.0, 0.001)
+	assert_almost_eq(body.rotation.y, 0.6, EPS, "the bank leaves the facing alone")
+	Input.action_release(&"swim_right")
+	_ticks(600)
+	assert_eq(body.rotation.x, 0.0, "level at rest")
+	assert_eq(body.rotation.z, 0.0, "level at rest")
+
+
+func test_motion_feel_reads_the_movement_tunables() -> void:
+	assert_eq(player.motion_feel.max_speed, player.swim.max_speed)
+	assert_eq(player.motion_feel.dash_speed, player.dash.speed)
+
+
+func test_shot_lands_under_the_rendered_crosshair_while_trailing_rolled_and_widened() -> void:
+	_wall_ahead()
+	player.set_look(0.15, 0.05)
+	await wait_physics_frames(3)
+	var camera: Camera3D = player.get_node(CAMERA)
+	var pivot: Node3D = player.get_node("CameraPivot")
+	Input.action_press(&"swim_forward")
+	Input.action_press(&"swim_right")
+	_ticks(1)
+	_carry(Vector3(0.05, 0, -0.05), 15)  # the trail, on top of whatever the hand-ticked swim moves
+	assert_gt(pivot.global_position.distance_to(_rest_pivot()), 0.2, "the pivot is trailing")
+	assert_gt(player.motion_feel.roll, deg_to_rad(0.5), "the camera is rolled")
+	assert_gt(camera.fov, MotionFeel.REST_FOV + 1.0, "the fov is widened")
+	watch_signals(player)
+	Input.action_press(&"fire")
+	_ticks(1)
+	var origin: Vector3 = get_signal_parameters(player, "fired")[0]
+	var direction: Vector3 = get_signal_parameters(player, "fired")[1]
+	player.camera_kick.angle = 0.0  # the kick is visual only by design: read the picture it tilts
+	player._show_kick()
+	var centre := camera.get_viewport().get_visible_rect().size * 0.5
+	var ray_from := camera.project_ray_origin(centre)
+	var ray_dir := camera.project_ray_normal(centre)
+	var under_crosshair := ray_from + ray_dir * ((-20.0 - ray_from.z) / ray_dir.z)  # the wall face
+	assert_almost_eq(player.aim_point, under_crosshair, Vector3.ONE * 0.001, "aim point is the rendered centre")
+	assert_almost_eq(direction, (under_crosshair - origin).normalized(), Vector3.ONE * 0.0001, "the shot goes there")
+	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+	assert_almost_eq(origin, muzzle.global_position, Vector3.ONE * EPS, "from the banked muzzle")
+
+
 func test_crosshair_ray_lands_on_an_enemy() -> void:
 	assert_ne(Player.AIM_MASK & Bacterium.COLLISION_LAYER, 0)
 	await wait_physics_frames(3)
