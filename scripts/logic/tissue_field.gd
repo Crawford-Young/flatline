@@ -3,7 +3,7 @@ extends RefCounted
 ## N tissue units (alveoli), each with its own Health.
 
 const DEFAULT_COUNT := 12
-const DEFAULT_UNIT_HEALTH := 50.0
+const DEFAULT_UNIT_HEALTH := 150.0
 
 var _units: Array[Health] = []
 
