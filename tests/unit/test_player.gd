@@ -176,6 +176,7 @@ func test_uses_logic_defaults_untuned() -> void:
 	assert_eq(player.swim.max_speed, swim.max_speed)
 	assert_eq(player.swim.acceleration, swim.acceleration)
 	assert_eq(player.swim.braking, swim.braking)
+	assert_eq(player.swim.overspeed_drag, swim.overspeed_drag)
 	assert_eq(player.weapon.fire_rate, weapon.fire_rate)
 	assert_eq(player.weapon.damage, weapon.damage)
 	assert_eq(player.weapon.projectile_speed, weapon.projectile_speed)
@@ -503,44 +504,71 @@ func test_dash_from_rest_goes_along_the_full_view_forward() -> void:
 	assert_almost_eq(player.velocity, expected * player.dash.speed, Vector3.ONE * EPS)
 
 
-func test_dash_covers_speed_times_duration_then_returns_to_swimming() -> void:
+func test_dash_covers_about_four_metres_then_carries_its_speed_into_a_glide() -> void:
 	Input.action_press(&"swim_right")
 	_ticks(30)
 	Input.action_press(&"dash")
 	# Hand-ticked move_and_slide uses the process delta, so integrate the velocity per tick instead.
 	var travelled := 0.0
-	for i in 9:
+	for i in 14:
 		_ticks(1)
 		travelled += player.velocity.x * tick
-	# 9 dash ticks at 24 m/s * 1/60 s = 3.6 m (the swim before it adds nothing: the dash overrides it).
-	assert_almost_eq(travelled, 3.6, 0.001)
+	# 0.22 s is 14 ticks at 60 Hz (13.2 rounded up): 14 * 18 m/s / 60 = 4.2 m.
+	assert_almost_eq(travelled, 4.2, 0.001)
 	_ticks(1)
-	assert_almost_eq(player.velocity.length(), player.swim.max_speed, 0.001, "exit speed clamps back to max_speed")
+	assert_almost_eq(player.velocity, Vector3(18.0 - 20.0 * tick, 0, 0), Vector3.ONE * 0.001,
+		"the dash ends at its own speed and the overspeed drag starts bleeding it, no snap")
+	_ticks(33)
+	assert_almost_eq(player.velocity.length(), player.swim.max_speed, 0.001, "(18 - 7) / 20 = 0.55 s back to max_speed")
 
 
-func test_holding_dash_does_not_restart_it_and_a_press_in_cooldown_is_ignored() -> void:
+func test_release_after_a_dash_glides_to_a_stop() -> void:
+	Input.action_press(&"dash")
+	_ticks(14)
+	Input.action_release(&"dash")
+	_ticks(1)
+	assert_gt(player.velocity.length(), player.swim.max_speed, "still carrying the dash")
+	_ticks(120)
+	assert_lt(player.velocity.length(), 0.001, "0.55 s of drag and 0.58 s of braking later it rests")
+
+
+func test_holding_dash_does_not_restart_it_and_presses_need_the_gap_and_a_charge() -> void:
 	watch_signals(player)
 	Input.action_press(&"dash")
 	_ticks(60)
 	assert_signal_emit_count(player, "dashed", 1, "a held key dashes once")
+	_press_dash()
+	assert_signal_emit_count(player, "dashed", 2, "second charge")
+	_press_dash()
+	assert_signal_emit_count(player, "dashed", 2, "a press 2 ticks later is inside the 0.3 s gap")
+	_ticks(20)
+	_press_dash()
+	assert_signal_emit_count(player, "dashed", 3, "third charge")
+	assert_eq(player.dash.stamina.charges(), 0)
+	_ticks(20)
+	_press_dash()
+	assert_signal_emit_count(player, "dashed", 3, "no charge, no dash")
+	assert_lt(player.velocity.length(), player.dash.speed, "and the refused press adds no burst")
+	_ticks(150)
+	_press_dash()
+	assert_signal_emit_count(player, "dashed", 4, "a charge is back 2.5 s after the first dash")
+
+
+## Releases then presses the dash key, one tick each.
+func _press_dash() -> void:
 	Input.action_release(&"dash")
 	_ticks(1)
 	Input.action_press(&"dash")
 	_ticks(1)
-	assert_signal_emit_count(player, "dashed", 1, "press during cooldown does nothing")
-	assert_lt(player.velocity.length(), player.dash.speed - 1.0)
-	Input.action_release(&"dash")
-	_ticks(60)
-	Input.action_press(&"dash")
-	_ticks(1)
-	assert_signal_emit_count(player, "dashed", 2, "the next press after the cooldown dashes again")
 
 
 func test_uses_dash_defaults_untuned() -> void:
 	var dash := Dash.new()
 	assert_eq(player.dash.speed, dash.speed)
 	assert_eq(player.dash.duration, dash.duration)
-	assert_eq(player.dash.cooldown, dash.cooldown)
+	assert_eq(player.dash.min_gap, dash.min_gap)
+	assert_eq(player.dash.stamina.max_charges, dash.stamina.max_charges)
+	assert_eq(player.dash.stamina.refill_time, dash.stamina.refill_time)
 
 
 func test_shot_with_nothing_under_the_crosshair_flies_along_the_view() -> void:

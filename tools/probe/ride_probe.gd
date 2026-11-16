@@ -1,7 +1,7 @@
 extends Node
 ## Capture probe for feel rides (`just ride`). Instances the game unchanged and records, from the
-## outside, the player every physics tick (motion plus health, oxygen, wave, live bacteria and
-## living tissue), every shot and dash, and the run's events: wave starts, bacterium spawns, shot
+## outside, the player every physics tick (motion plus dash charges, health, oxygen, wave, live
+## bacteria and living tissue), every shot and dash, and the run's events: wave starts, bacterium spawns, shot
 ## hits, kills, bites on the player and tissue, tissue deaths and the run end. Writes one JSON
 ## capture per run to res://captures/: when the probe leaves the tree, or when the run clock starts
 ## over under it (a restart that keeps the probe). `-- --scripted` adds the scripted headless ride
@@ -63,7 +63,7 @@ func _physics_process(_delta: float) -> void:
 	_poll_tissue()
 	_capture.add_sample(_now(), _player.global_position, _player.velocity, _player.wish_dir,
 		_player.yaw, _player.pitch, _main.player_health(), _main.oxygen_level(), _main.wave_number(),
-		_live_bacteria(), _main.tissue_field.living_indices().size())
+		_live_bacteria(), _main.tissue_field.living_indices().size(), _main.dash_charges())
 	_tick += 1
 
 

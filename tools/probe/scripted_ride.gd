@@ -5,18 +5,27 @@ extends Node
 signal finished
 
 ## Each step holds up to two actions (`hold`, `with`) for `for` seconds; `look` sets yaw/pitch at
-## step start. Dashes: while swimming forward, from rest (view-forward), and one press inside the
-## 1.5 s cooldown that must not start a dash (the capture then shows exactly two).
+## step start. Dash 1 fires while swimming left (clear of the wall the view-forward dashes later
+## head for) and glides back to max speed under the held key, then a release from max speed measures the stop; by then its charge is back (2.5 s). A
+## burst from rest follows: dash 2 (view-forward), a press 0.25 s later (the burst is over, the
+## 0.3 s min gap is not) that must not start a dash, dashes 3 and 4 spending the last charges, and
+## a press with no charge left that must not start one either. The capture shows exactly four.
 const TIMELINE: Array[Dictionary] = [
 	{"for": 0.5},
-	{"for": 1.0, "hold": &"swim_forward"},
-	{"for": 0.3, "hold": &"swim_forward", "with": &"dash"},
-	{"for": 0.7, "hold": &"swim_forward"},
-	{"for": 1.5},
-	{"for": 0.3, "with": &"dash"},
-	{"for": 0.4},
-	{"for": 0.3, "with": &"dash"},
-	{"for": 1.0},
+	{"for": 0.5, "hold": &"swim_left"},
+	{"for": 0.3, "hold": &"swim_left", "with": &"dash"},
+	{"for": 0.8, "hold": &"swim_left"},
+	{"for": 2.0},
+	{"for": 0.1, "with": &"dash"},
+	{"for": 0.15},
+	{"for": 0.05, "with": &"dash"},
+	{"for": 0.1},
+	{"for": 0.1, "with": &"dash"},
+	{"for": 0.2},
+	{"for": 0.1, "with": &"dash"},
+	{"for": 0.2},
+	{"for": 0.1, "with": &"dash"},
+	{"for": 2.0},
 	{"for": 1.5, "hold": &"swim_right", "look": Vector2(0.6, 0.0)},
 	{"for": 1.5},
 	{"for": 1.0, "hold": &"swim_up"},

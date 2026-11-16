@@ -1,11 +1,13 @@
 extends RefCounted
 ## The ride probe's capture document: header (tunables in effect, tick rate, sample count), one
-## sample per physics tick (player motion plus run state), every fire and dash, and the run's events
+## sample per physics tick (player motion, dash stamina and run state), every fire and dash, and the run's events
 ## (wave starts, spawns, shot hits, kills, damage to the player and tissue, tissue deaths, run end),
 ## each stamped with simulated time t. Serialises to JSON for analyze-ride.mjs.
 
 const PROBE_NAME := "ride_probe"
-const FORMAT_VERSION := 3
+## v4: swim overspeed_drag and the dash stamina (min_gap, charges, refill_time) replace the
+## dash cooldown in the header; every sample carries the stamina charge count.
+const FORMAT_VERSION := 4
 
 var _header: Dictionary
 var _samples: Array[Dictionary] = []
@@ -22,9 +24,13 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 		"version": FORMAT_VERSION,
 		"started": started,
 		"tick_hz": tick_hz,
-		"swim": {"max_speed": swim.max_speed, "acceleration": swim.acceleration, "braking": swim.braking},
+		"swim": {
+			"max_speed": swim.max_speed, "acceleration": swim.acceleration, "braking": swim.braking,
+			"overspeed_drag": swim.overspeed_drag},
 		"weapon": {"fire_rate": weapon.fire_rate, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed},
-		"dash": {"speed": dash.speed, "duration": dash.duration, "cooldown": dash.cooldown},
+		"dash": {
+			"speed": dash.speed, "duration": dash.duration, "min_gap": dash.min_gap,
+			"charges": dash.stamina.max_charges, "refill_time": dash.stamina.refill_time},
 		"bacterium": {
 			"speed": Bacterium.SPEED, "max_health": Bacterium.MAX_HEALTH,
 			"attack_damage": Bacterium.ATTACK_DAMAGE, "attack_interval": Bacterium.ATTACK_INTERVAL,
@@ -43,11 +49,12 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 
 
 func add_sample(t: float, pos: Vector3, vel: Vector3, wish: Vector3, yaw: float, pitch: float,
-		health: float, oxygen: float, wave: int, bacteria: int, tissue: int) -> void:
+		health: float, oxygen: float, wave: int, bacteria: int, tissue: int, stamina: int) -> void:
 	_samples.append({
 		"t": t, "pos": _vec(pos), "vel": _vec(vel), "speed": vel.length(),
 		"wish": _vec(wish), "yaw": yaw, "pitch": pitch,
-		"health": health, "oxygen": oxygen, "wave": wave, "bacteria": bacteria, "tissue": tissue})
+		"health": health, "oxygen": oxygen, "wave": wave, "bacteria": bacteria, "tissue": tissue,
+		"stamina": stamina})
 
 
 func add_fire(t: float, origin: Vector3, direction: Vector3) -> void:

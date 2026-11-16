@@ -1,5 +1,5 @@
 extends GutTest
-## RunHud: health and oxygen (number and bar), wave and elapsed time. It shows exactly what it is
+## RunHud: health and oxygen (number and bar), dash stamina pips, wave and elapsed time. It shows exactly what it is
 ## fed, stays legible over the dark chamber, keeps clear of the crosshair and never eats a click.
 ## Scene test: smoke-level plus presence; there is no coverage gate on visual scenes.
 
@@ -27,7 +27,7 @@ func _bar(row_name: String) -> ProgressBar:
 
 
 func test_every_readout_is_there_and_shown() -> void:
-	for row_name in ["Health", "Oxygen", "Wave", "Time"]:
+	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Wave", "Time"]:
 		assert_not_null(_label(row_name), "%s is a label" % row_name)
 		if _label(row_name) != null:
 			assert_true(_label(row_name).is_visible_in_tree(), "%s is shown" % row_name)
@@ -38,7 +38,7 @@ func test_every_readout_is_there_and_shown() -> void:
 
 
 func test_shows_the_state_it_is_fed() -> void:
-	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25)
+	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25, 2, 3)
 	assert_eq(_label("Health").text, "Health 73")
 	assert_eq(_label("Oxygen").text, "Oxygen 43")
 	assert_eq(_label("Wave").text, "Wave 3")
@@ -46,12 +46,56 @@ func test_shows_the_state_it_is_fed() -> void:
 
 
 func test_bars_fill_with_their_share() -> void:
-	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25)
+	hud.show_run(73.0, 100.0, 42.5, 100.0, 3, 75.25, 2, 3)
 	assert_almost_eq(_bar("HealthBar").get_as_ratio(), 0.73, 0.001)
 	assert_almost_eq(_bar("OxygenBar").get_as_ratio(), 0.425, 0.001)
-	hud.show_run(30.0, 60.0, 100.0, 100.0, 1, 0.0)
+	hud.show_run(30.0, 60.0, 100.0, 100.0, 1, 0.0, 3, 3)
 	assert_almost_eq(_bar("HealthBar").get_as_ratio(), 0.5, 0.001, "the bar follows the max it is given")
 	assert_almost_eq(_bar("OxygenBar").get_as_ratio(), 1.0, 0.001)
+
+
+func _pip(n: int) -> Control:
+	return _row("Stamina/Pip%d" % n)
+
+
+func test_three_stamina_pips_sit_under_oxygen_inside_the_panel() -> void:
+	var row := _row("Stamina")
+	assert_not_null(row, "the stamina row")
+	if row == null:
+		return
+	assert_eq(row.get_index(), _row("OxygenBar").get_index() + 1, "next to health and oxygen")
+	var panel := hud.get_node("Panel") as Control
+	for n in [1, 2, 3]:
+		var pip := _pip(n)
+		assert_not_null(pip, "pip %d" % n)
+		if pip == null:
+			continue
+		assert_true(pip.is_visible_in_tree(), "pip %d is shown" % n)
+		assert_true(panel.is_ancestor_of(pip), "pip %d draws after (over) the panel backdrop" % n)
+		assert_gt(pip.custom_minimum_size.x, 0.0, "pip %d has a size" % n)
+		assert_gt(pip.custom_minimum_size.y, 0.0, "pip %d has a size" % n)
+	assert_null(_pip(4), "three pips, one per charge")
+
+
+func test_one_pip_lights_per_charge() -> void:
+	hud.show_run(100.0, 100.0, 100.0, 100.0, 1, 0.0, 3, 3)
+	var lit := _pip(1).self_modulate
+	hud.show_run(100.0, 100.0, 100.0, 100.0, 1, 0.0, 0, 3)
+	var dim := _pip(1).self_modulate
+	assert_gt(lit.get_luminance(), dim.get_luminance() + 0.3, "a full pip reads clearly brighter than an empty one")
+	hud.show_run(100.0, 100.0, 100.0, 100.0, 1, 0.0, 2, 3)
+	assert_eq(_pip(1).self_modulate, lit, "charge 1")
+	assert_eq(_pip(2).self_modulate, lit, "charge 2")
+	assert_eq(_pip(3).self_modulate, dim, "the spent charge")
+	hud.show_run(100.0, 100.0, 100.0, 100.0, 1, 0.0, 0, 3)
+	for n in [1, 2, 3]:
+		assert_eq(_pip(n).self_modulate, dim, "pip %d empty" % n)
+
+
+func test_pips_beyond_the_maximum_are_hidden() -> void:
+	hud.show_run(100.0, 100.0, 100.0, 100.0, 1, 0.0, 1, 2)
+	assert_true(_pip(2).visible)
+	assert_false(_pip(3).visible, "a two-charge stamina shows two pips")
 
 
 func test_numbers_read_as_text_without_a_percentage_overlay() -> void:
@@ -60,7 +104,7 @@ func test_numbers_read_as_text_without_a_percentage_overlay() -> void:
 
 
 func test_text_is_light_with_a_dark_outline_on_a_dark_panel() -> void:
-	for row_name in ["Health", "Oxygen", "Wave", "Time"]:
+	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Wave", "Time"]:
 		var label := _label(row_name)
 		assert_gt(label.get_theme_color("font_color").get_luminance(), 0.9, "%s is near-white" % row_name)
 		assert_gt(label.get_theme_constant("outline_size"), 0, "%s has an outline" % row_name)

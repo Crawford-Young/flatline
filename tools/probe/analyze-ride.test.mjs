@@ -148,13 +148,14 @@ test("dash count, distance from its start position, and peak speed", () => {
   assert.ok(Math.abs(r.dash.peakSpeed - 24) < 1e-9, `peak ${r.dash.peakSpeed}`);
 });
 
-test("smallest gap between dash starts; under the cooldown is flagged", () => {
+test("a v2/v3 capture checks the smallest gap between dash starts against its cooldown", () => {
   // Starts at ticks 3, 103 (1.00 s apart, equals cooldown: fine), 150 (0.47 s: too soon).
   const ticks = [...rest(3), ...burst(), ...rest(91), ...burst(), ...rest(38), ...burst(), ...rest(3)];
   const r = analyze(capture(ticks, [], [3, 103, 150]));
   assert.ok(Math.abs(r.dash.minGap - 0.47) < 1e-9, `gap ${r.dash.minGap}`);
+  assert.equal(r.dash.gapRule, 1, "the cooldown was the gap rule before stamina");
   assert.equal(r.dash.gapOk, false);
-  assert.match(formatReport(r), /MISMATCH: under the 1\.000 s cooldown/);
+  assert.match(formatReport(r), /MISMATCH: under the 1\.000 s min gap/);
   const ok = analyze(capture([...rest(3), ...burst(), ...rest(91), ...burst(), ...rest(3)], [], [3, 103]));
   assert.equal(ok.dash.gapOk, true);
   assert.doesNotMatch(formatReport(ok), /under the/);
@@ -305,9 +306,12 @@ test("v3 lines are appended: every earlier line is unchanged", () => {
   cap.events = [];
   cap.samples.forEach((s) => Object.assign(s, { health: 100, oxygen: 100, wave: 0, bacteria: 0, tissue: 12 }));
   const v3 = formatReport(analyze(cap)).split("\n");
-  const old = v2.filter((line) => !line.startsWith("run data"));
-  assert.deepEqual(v3.slice(0, old.length), old);
-  assert.ok(v3.length > old.length);
+  // The "dash charges" line names the capture's own format version, so it differs by design.
+  const versionFree = (lines) => lines.filter((line) => !line.startsWith("dash charges"));
+  const old = versionFree(v2).filter((line) => !line.startsWith("run data"));
+  const now = versionFree(v3);
+  assert.deepEqual(now.slice(0, old.length), old);
+  assert.ok(now.length > old.length);
 });
 
 test("v1 and v2 captures say they carry no run data", () => {
@@ -325,4 +329,92 @@ test("dash spans are excluded from stop episodes", () => {
   assert.equal(r.stop.episodes, 0);
   assert.equal(r.stop.incomplete, 0);
   assert.equal(r.stop.dashExcluded, 1);
+});
+
+// --- format v4: dash stamina (charges, refill, min gap) and the carried exit speed ---
+
+const STAMINA_DASH = { speed: 24, duration: 0.09, min_gap: 0.05, charges: 3, refill_time: 1 };
+// A v4 capture: `stamina(i)` is the charge count logged on sample i.
+function v4Capture(ticks, dashStarts, stamina = () => 3, dash = STAMINA_DASH) {
+  const cap = capture(ticks, [], dashStarts);
+  cap.header.version = 4;
+  cap.header.dash = dash;
+  Object.assign(cap.header, RUN_HEADER);
+  cap.events = [];
+  cap.samples.forEach((s, i) => Object.assign(s, { health: 100, oxygen: 100, wave: 0, bacteria: 0, tissue: 12, stamina: stamina(i) }));
+  return cap;
+}
+// Charges left after each of the five dashes below, as the rules give them (3 charges, 1 s refill).
+const AFTER = new Map([[0, 2], [50, 1], [120, 1], [130, 0], [200, 0]]);
+const logged = (i) => AFTER.get(i) ?? 0;
+
+test("v4: the smallest gap is checked against the header's min gap", () => {
+  const dash = { ...STAMINA_DASH, min_gap: 0.3 };
+  // Starts at ticks 3, 33 (0.30 s: equals the gap, fine) and 50 (0.17 s: too soon).
+  const r = analyze(v4Capture(rest(60), [3, 33, 50], () => 2, dash));
+  assert.equal(r.dash.gapRule, 0.3);
+  assert.equal(r.dash.gapOk, false);
+  assert.match(formatReport(r), /dash start gap\s+smallest 0\.170 s \(MISMATCH: under the 0\.300 s min gap\)/);
+  const ok = analyze(v4Capture(rest(60), [3, 33], () => 2, dash));
+  assert.match(formatReport(ok), /\(min gap 0\.300 s respected\)/);
+});
+
+test("v4: never dashed with zero charges, replayed from charges and refill time", () => {
+  // t 0 -> 2 left (refill timer starts), 0.5 -> 1, 1.2 (one back at 1.0) -> 1, 1.3 -> 0,
+  // 2.0 (the second refill, timed from 1.0, not from the 1.3 spend) -> 0.
+  const r = analyze(v4Capture(rest(210), [0, 50, 120, 130, 200], logged));
+  assert.equal(r.dash.emptyDashes, 0);
+  assert.equal(r.dash.loggedMismatches, 0);
+  assert.match(formatReport(r), /dash charges\s+never dashed with zero charges \(3 charges, 1\.000 s refill; logged stamina agrees at 5 dashes\)/);
+});
+
+test("v4: a dash the stamina could not pay for is flagged", () => {
+  // The fifth dash at 1.9 s comes 0.1 s before the second charge is back.
+  const r = analyze(v4Capture(rest(210), [0, 50, 120, 130, 190], () => 0));
+  assert.equal(r.dash.emptyDashes, 1);
+  assert.match(formatReport(r), /dash charges\s+MISMATCH: 1 of 5 dashes had no charge/);
+});
+
+test("v4: logged stamina that disagrees with the replay is flagged", () => {
+  const r = analyze(v4Capture(rest(60), [0, 50], () => 3));
+  assert.equal(r.dash.emptyDashes, 0);
+  assert.equal(r.dash.loggedMismatches, 2, "the log should read 2 then 1");
+  assert.match(formatReport(r), /dash charges\s+MISMATCH: logged stamina differs from the replay at 2 of 2 dashes/);
+});
+
+test("v2 and v3 captures have no charges to check", () => {
+  const r = analyze(capture(rest(30), [], [3]));
+  assert.equal(r.dash.emptyDashes, null);
+  assert.match(formatReport(r), /dash charges\s+n\/a \(format v2 capture: single cooldown\)/);
+});
+
+test("dash exit speed: the first tick after each dash, from position deltas", () => {
+  const ticks = [...rest(3), ...burst(1), [20, 1], ...hold(10, 8), ...burst(1), [17, 1], ...hold(5, 8), ...rest(3)];
+  const r = analyze(v4Capture(ticks, [3, 23]));
+  assert.ok(Math.abs(r.dash.exitLowest - 17) < 1e-9, `lowest ${r.dash.exitLowest}`);
+  assert.ok(Math.abs(r.dash.exitHighest - 20) < 1e-9, `highest ${r.dash.exitHighest}`);
+  assert.match(formatReport(r), /dash exit speed\s+lowest 17\.000, highest 20\.000 m\/s/);
+  assert.match(formatReport(analyze(capture(rest(3)))), /dash exit speed\s+lowest n\/a, highest n\/a/);
+});
+
+test("the carried speed after a dash is dash-affected: out of swim max speed and stop episodes", () => {
+  // Burst, glide down from 16 m/s still over max_speed (8), release mid-glide, coast to rest.
+  const ticks = [...rest(3), ...hold(10, 8), ...burst(1), [16, 1], [12, 0], [9, 0], ...coast(8, 2), ...rest(3)];
+  const r = analyze(v4Capture(ticks, [13]));
+  assert.ok(Math.abs(r.maxSpeed - 8) < 1e-9, `swim max ${r.maxSpeed}`);
+  assert.equal(r.stop.episodes, 0);
+  assert.equal(r.stop.dashExcluded, 1, "a release while carrying dash speed is not a swim stop");
+  assert.match(formatReport(r), /swim max speed\s+8\.000 m\/s from position deltas, dash and carry spans excluded/);
+});
+
+test("the capture this format replaced still analyzes", () => {
+  const cap = capture([...rest(3), ...hold(10, 8), ...coast(8, 2)], [], []);
+  cap.header.version = 3;
+  Object.assign(cap.header, RUN_HEADER);
+  cap.events = [];
+  cap.samples.forEach((s) => Object.assign(s, { health: 100, oxygen: 100, wave: 0, bacteria: 0, tissue: 12 }));
+  const r = analyze(cap);
+  assert.equal(r.version, 3);
+  assert.equal(r.stop.episodes, 1);
+  assert.match(formatReport(r), /dash charges\s+n\/a \(format v3 capture: single cooldown\)/);
 });

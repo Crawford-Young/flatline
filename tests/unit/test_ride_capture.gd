@@ -1,6 +1,6 @@
 extends GutTest
 ## The ride probe's capture document: header with tunables and sample count, per-tick samples
-## (player motion and run state), fires, dashes and the run's events.
+## (player motion, dash stamina and run state), fires, dashes and the run's events.
 
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 
@@ -30,7 +30,7 @@ func _capture(tick_hz: int, started: String, aggro_radius: float) -> RideCapture
 
 
 func _sample(t: float) -> void:
-	capture.add_sample(t, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0, 100.0, 100.0, 0, 0, 12)
+	capture.add_sample(t, Vector3.ZERO, Vector3.ZERO, Vector3.ZERO, 0.0, 0.0, 100.0, 100.0, 0, 0, 12, 3)
 
 
 func test_empty_capture_has_header_and_zero_samples() -> void:
@@ -48,11 +48,15 @@ func test_header_records_tunables_in_effect() -> void:
 	weapon.fire_rate = 3.0
 	dash.speed = 30.0
 	dash.duration = 0.2
-	dash.cooldown = 2.0
+	dash.min_gap = 0.4
+	dash.stamina.max_charges = 4
+	dash.stamina.refill_time = 3.0
+	swim.overspeed_drag = 15.0
 	var h: Dictionary = _capture(120, "x", 8.0).to_dict().header
-	assert_eq(h.swim, {"max_speed": 9.5, "acceleration": swim.acceleration, "braking": swim.braking})
+	assert_eq(h.swim, {"max_speed": 9.5, "acceleration": swim.acceleration, "braking": swim.braking,
+		"overspeed_drag": 15.0})
 	assert_eq(h.weapon, {"fire_rate": 3.0, "damage": weapon.damage, "projectile_speed": weapon.projectile_speed})
-	assert_eq(h.dash, {"speed": 30.0, "duration": 0.2, "cooldown": 2.0})
+	assert_eq(h.dash, {"speed": 30.0, "duration": 0.2, "min_gap": 0.4, "charges": 4, "refill_time": 3.0})
 
 
 func test_header_records_run_tunables_in_effect() -> void:
@@ -76,8 +80,8 @@ func test_header_records_run_tunables_in_effect() -> void:
 	assert_eq(h.player, {"max_health": 80.0})
 
 
-func test_format_version_is_three_with_dashes_and_events() -> void:
-	assert_eq(capture.to_dict().header.version, 3)
+func test_format_version_is_four_with_dashes_and_events() -> void:
+	assert_eq(capture.to_dict().header.version, 4)
 	assert_eq(capture.to_dict().dashes.size(), 0)
 	assert_eq(capture.to_dict().events.size(), 0)
 
@@ -88,13 +92,13 @@ func test_dash_event_records_time_origin_and_direction() -> void:
 
 
 func test_sample_records_state_and_derived_speed() -> void:
-	capture.add_sample(0.5, Vector3(1, 2, 3), Vector3(3, 0, 4), Vector3(0, 0, -1), 0.25, -0.1, 70.0, 88.5, 2, 4, 11)
+	capture.add_sample(0.5, Vector3(1, 2, 3), Vector3(3, 0, 4), Vector3(0, 0, -1), 0.25, -0.1, 70.0, 88.5, 2, 4, 11, 1)
 	var doc := capture.to_dict()
 	assert_eq(doc.header.sample_count, 1)
 	assert_eq(doc.samples[0], {
 		"t": 0.5, "pos": [1.0, 2.0, 3.0], "vel": [3.0, 0.0, 4.0], "speed": 5.0,
 		"wish": [0.0, 0.0, -1.0], "yaw": 0.25, "pitch": -0.1,
-		"health": 70.0, "oxygen": 88.5, "wave": 2, "bacteria": 4, "tissue": 11})
+		"health": 70.0, "oxygen": 88.5, "wave": 2, "bacteria": 4, "tissue": 11, "stamina": 1})
 
 
 func test_fire_event_records_time_origin_and_direction() -> void:

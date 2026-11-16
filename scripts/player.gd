@@ -1,7 +1,8 @@
 class_name Player
 extends CharacterBody3D
 ## The white blood cell. Reads input and the mouse look, builds the wish direction, and lets
-## SwimMotion (or Dash while a dash is active) own the velocity; fires Weapon-gated projectiles at the point under the crosshair.
+## SwimMotion (or Dash while a dash is active) own the velocity (a dash's exit speed carries into
+## SwimMotion, which bleeds it into a glide); dashes spend Dash's stamina charges; fires Weapon-gated projectiles at the point under the crosshair.
 ## Every shot flashes the muzzle and kicks the view; a shot that damages something shows the hit marker.
 ## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
 ## Enemies hurt it through apply_damage; `died` fires once when its Health runs out.

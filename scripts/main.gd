@@ -85,6 +85,10 @@ func oxygen_level() -> float:
 	return oxygen.level
 
 
+func dash_charges() -> int:
+	return _player.dash.stamina.charges()
+
+
 func wave_number() -> int:
 	return wave_director.wave_number
 
@@ -166,7 +170,7 @@ func restart() -> void:
 
 func _show_hud() -> void:
 	_hud.show_run(player_health(), _player.health.max_health, oxygen_level(), Oxygen.MAX_LEVEL,
-		wave_number(), elapsed_time())
+		wave_number(), elapsed_time(), dash_charges(), _player.dash.stamina.max_charges)
 
 
 func _on_player_died() -> void:
