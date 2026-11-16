@@ -1,41 +1,64 @@
 class_name Bacterium
 extends CharacterBody3D
 ## The one enemy: a greybox rod bacterium that swims freely in 3D (no gravity) toward a target its
-## owner sets, and bites the target's victim on an attack interval once in reach. ChaseSteering owns
-## the velocity and MeleeAttack the bite timing. It collides with the world only: other bacteria and
-## the player pass through it, and a push from ChaseSteering spreads a crowd round its target.
-## A hit flashes and swells it; the killing blow emits `died` with itself and frees it.
+## owner sets, and bites the target's victim once in reach. ChaseSteering sets where it wants to go,
+## EnemyMotion gives it inertia and the hit stagger, and MeleeAttack the telegraphed bite: in reach
+## it swells and turns amber for the wind-up, and the bite lands only if the victim is still in
+## reach as it ends. It collides with the world only: other bacteria and the player pass through
+## it, and a push from ChaseSteering spreads a crowd round its target. A hit flashes and swells it,
+## breaks a wind-up and knocks it back; the killing blow emits `died` with itself and frees it.
 
 signal died(bacterium: Bacterium)
+## Only a bite that lands; a whiff emits nothing.
 signal attacked(victim: Object, amount: float)
 
 const COLLISION_LAYER := 1 << 2  ## physics layer 3, "enemy"
 const GROUP := &"bacteria"  ## every live bacterium, read for crowd spacing
 
-const SPEED := 5.0  ## m/s; the player's max swim speed is 8
+const SPEED := 3.5  ## m/s cruise; the player's max swim speed is 7
+## m/s^2 toward the steering velocity: 3.5 / 9 = 0.39 s from rest to cruise (24 ticks at 60 Hz),
+## a cruise stop in the same, and a right-angle turn at cruise in 3.5 * sqrt(2) / 9 = 0.55 s.
+const ACCELERATION := 9.0
 const MAX_HEALTH := 30.0  ## hit points: three 10-damage shots
 const ATTACK_DAMAGE := 10.0  ## hit points per bite
-const ATTACK_INTERVAL := 1.0  ## s between bites
+## s from entering reach to the jaws closing (27 ticks): longer than a 0.22 s dash, so a dash
+## started as it swells clears the 1.5 m reach before the bite.
+const ATTACK_WIND_UP := 0.45
+const ATTACK_RECOVERY := 0.9  ## s after a bite, whiff or broken wind-up before the next wind-up
+const ATTACK_INTERVAL := ATTACK_WIND_UP + ATTACK_RECOVERY  ## s per bite in reach: 1.35 (81 ticks)
 const ATTACK_REACH := 1.5  ## m, centre to the target position
 const HOLD_DISTANCE := 1.1  ## m from the target it stops closing in at
-const ARRIVE_BAND := 0.5  ## m beyond the hold over which it slows to a stop
+## m beyond the hold over which its steering slows to a stop. Braking at ACCELERATION from cruise
+## takes 3.5^2 / 18 = 0.68 m, so it overruns the hold: from 1.7 m out it stops about 1.01 m off,
+## clear of a 0.4 m player capsule (0.9 m centre to centre); a 0.5 m band stopped at 0.89 m.
+const ARRIVE_BAND := 0.6
 const SPACING := 1.2  ## m; nearer bacteria push it away
 const SEPARATION_WEIGHT := 0.5  ## strongest push as a fraction of SPEED
+## m/s added along a damaging shot; with the steering held its inertia brakes it in 4 / 9 = 0.44 s,
+## about 0.62 m slid in the 0.2 s stagger and 0.89 m in all.
+const KNOCKBACK_SPEED := 4.0
+const STAGGER_TIME := 0.2  ## s a damaging shot holds its steering at zero (12 ticks)
 
 const REACTION_TIME := 0.15  ## s the hit reaction takes to settle
 const PUNCH_SCALE := 0.25  ## extra visual scale at the moment of a hit (1.25x)
 const FLASH_ENERGY := 2.5  ## body emission energy at the moment of a hit
+const FLASH_COLOR := Color(1, 1, 0.85)  ## near-white hit flash (the scene's emission colour)
+const WIND_UP_SWELL := 0.3  ## extra visual scale as the wind-up ends (1.3x), eased in linearly
+const WARNING_COLOR := Color(1.0, 0.5, 0.0)  ## amber the body and glow shift to over the wind-up
+const WARNING_ENERGY := 1.2  ## body emission energy, in WARNING_COLOR, as the wind-up ends
 const MIN_FACING_SPEED_SQUARED := 0.0001  ## (m/s)^2; slower than this it keeps its last facing
 
 var health := Health.new(MAX_HEALTH)
-var attack := MeleeAttack.new(ATTACK_DAMAGE, ATTACK_INTERVAL, ATTACK_REACH)
+var attack := MeleeAttack.new(ATTACK_DAMAGE, ATTACK_WIND_UP, ATTACK_RECOVERY, ATTACK_REACH)
 var steering := ChaseSteering.new(SPEED, HOLD_DISTANCE, ARRIVE_BAND, SPACING, SEPARATION_WEIGHT)
+var motion := EnemyMotion.new(ACCELERATION, KNOCKBACK_SPEED, STAGGER_TIME)
 var target_position := Vector3.ZERO
 var victim: Object = null
 
 var _has_target := false
 var _reaction := FadeTimer.new(REACTION_TIME)
 var _material: StandardMaterial3D
+var _body_color: Color
 
 @onready var _visual: Node3D = $Visual
 @onready var _cell: Node3D = $Visual/Cell
@@ -47,7 +70,8 @@ func _ready() -> void:
 	# Own copy so one bacterium's flash does not light every instance sharing the scene's material.
 	_material = _body.get_active_material(0).duplicate()
 	_body.material_override = _material
-	_show_reaction()
+	_body_color = _material.albedo_color
+	_show_state()
 
 
 ## Swim toward `position` and bite `new_victim` (anything with apply_damage, or null for none) once
@@ -58,6 +82,7 @@ func set_target(position: Vector3, new_victim: Object) -> void:
 	_has_target = true
 
 
+## Stops the chase (it coasts to a stop) and the bites.
 func clear_target() -> void:
 	victim = null
 	_has_target = false
@@ -67,37 +92,43 @@ func has_target() -> bool:
 	return _has_target
 
 
-func apply_damage(amount: float) -> void:
+## A hit: `direction` (the shot's flight, optional) is the knockback; any damage that does not kill
+## breaks a wind-up into its recovery and staggers the steering.
+func apply_damage(amount: float, direction := Vector3.ZERO) -> void:
 	if health.is_dead():
 		return
 	var killed := health.damage(amount)
 	_reaction.trigger()
-	_show_reaction()
 	if killed:
+		_show_state()
 		set_physics_process(false)
 		died.emit(self)
 		queue_free()
+		return
+	attack.cancel()
+	velocity = motion.knock_back(velocity, direction)
+	_show_state()
 
 
 func _process(delta: float) -> void:
-	if not _reaction.is_active():
-		return
 	_reaction.tick(delta)
-	_show_reaction()
+	_show_state()
 
 
 func _physics_process(delta: float) -> void:
 	if health.is_dead():
 		return
-	attack.tick(delta)
-	if not _has_target:
-		velocity = Vector3.ZERO
-		return
-	velocity = steering.velocity(global_position, target_position, _neighbour_positions())
-	move_and_slide()
-	_face(velocity)
-	if is_instance_valid(victim) and victim.has_method("apply_damage") \
-			and attack.try_attack(global_position.distance_to(target_position)):
+	var steer := Vector3.ZERO
+	if _has_target:
+		steer = steering.velocity(global_position, target_position, _neighbour_positions())
+	velocity = motion.step(velocity, steer, delta)
+	move_and_slide()  # a wall stops the slide, knockback included: the slid velocity carries on
+	if not motion.is_staggered() and velocity.dot(steer) >= 0.0:
+		_face(velocity)  # a knockback or a reversal keeps the old facing rather than spinning round
+	var distance := INF
+	if is_instance_valid(victim) and victim.has_method("apply_damage"):
+		distance = global_position.distance_to(target_position)
+	if attack.step(delta, distance) == MeleeAttack.Result.BITE:
 		var bitten := victim  # the bite can end the run, which clears the target before the signal
 		bitten.apply_damage(attack.damage)
 		attacked.emit(bitten, attack.damage)
@@ -120,7 +151,15 @@ func _face(direction: Vector3) -> void:
 	_visual.global_basis = Basis.looking_at(forward, up)
 
 
-func _show_reaction() -> void:
-	var strength := _reaction.strength()
-	_cell.scale = Vector3.ONE * (1.0 + PUNCH_SCALE * strength)
-	_material.emission_energy_multiplier = FLASH_ENERGY * strength
+## The hit flash (white glow, swell) wins over the wind-up's amber glow; the swells add.
+func _show_state() -> void:
+	var flash := _reaction.strength()
+	var charge := attack.wind_up_progress()
+	_cell.scale = Vector3.ONE * (1.0 + PUNCH_SCALE * flash + WIND_UP_SWELL * charge)
+	_material.albedo_color = _body_color.lerp(WARNING_COLOR, charge)
+	if flash > 0.0 or charge <= 0.0:
+		_material.emission = FLASH_COLOR
+		_material.emission_energy_multiplier = FLASH_ENERGY * flash
+	else:
+		_material.emission = WARNING_COLOR
+		_material.emission_energy_multiplier = WARNING_ENERGY * charge

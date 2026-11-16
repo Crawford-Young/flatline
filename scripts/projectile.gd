@@ -40,6 +40,9 @@ func _physics_process(delta: float) -> void:
 		global_position = to
 		return
 	if hit.collider and hit.collider.has_method("apply_damage"):
-		hit.collider.apply_damage(damage)
+		if hit.collider is Bacterium:
+			hit.collider.apply_damage(damage, direction)  # knocked back along the flight
+		else:
+			hit.collider.apply_damage(damage)
 		damaged.emit(hit.collider, damage)
 	queue_free()

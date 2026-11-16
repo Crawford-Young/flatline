@@ -613,7 +613,8 @@ func test_the_killing_blow_emits_died_once() -> void:
 func test_a_bacterium_in_reach_bites_the_player() -> void:
 	var b := _still_bacterium(Vector3(0, 0, -1.0))
 	b.set_target(player.global_position, player)
-	b._physics_process(tick)
+	for i in 1 + roundi(Bacterium.ATTACK_WIND_UP / tick):  # the tick it winds up, then the wind-up
+		b._physics_process(tick)
 	assert_eq(player.health.current, Player.MAX_HEALTH - Bacterium.ATTACK_DAMAGE)
 
 
