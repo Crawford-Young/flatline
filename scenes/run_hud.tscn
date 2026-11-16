@@ -28,6 +28,9 @@ bg_color = Color(0.95, 0.3, 0.3, 1)
 [sub_resource type="StyleBoxFlat" id="Style_oxygen_fill"]
 bg_color = Color(0.35, 0.78, 1, 1)
 
+[sub_resource type="StyleBoxFlat" id="Style_reload_fill"]
+bg_color = Color(1, 0.75, 0.3, 1)
+
 [sub_resource type="StyleBoxFlat" id="Style_pip"]
 bg_color = Color(1, 1, 1, 1)
 corner_radius_top_left = 3
@@ -116,6 +119,33 @@ layout_mode = 2
 size_flags_vertical = 4
 mouse_filter = 2
 theme_override_styles/panel = SubResource("Style_pip")
+
+[node name="Ammo" type="HBoxContainer" parent="Panel/Rows"]
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Title" type="Label" parent="Panel/Rows/Ammo"]
+layout_mode = 2
+mouse_filter = 2
+text = "Ammo"
+
+[node name="Count" type="Label" parent="Panel/Rows/Ammo"]
+layout_mode = 2
+mouse_filter = 2
+text = "20 / 20"
+
+[node name="ReloadBar" type="ProgressBar" parent="Panel/Rows/Ammo"]
+visible = false
+custom_minimum_size = Vector2(80, 10)
+layout_mode = 2
+size_flags_vertical = 4
+mouse_filter = 2
+theme_override_styles/background = SubResource("Style_bar_back")
+theme_override_styles/fill = SubResource("Style_reload_fill")
+max_value = 1.0
+step = 0.0
+show_percentage = false
 
 [node name="Wave" type="Label" parent="Panel/Rows"]
 layout_mode = 2

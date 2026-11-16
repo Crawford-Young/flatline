@@ -27,7 +27,7 @@ func _bar(row_name: String) -> ProgressBar:
 
 
 func test_every_readout_is_there_and_shown() -> void:
-	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Wave", "Time"]:
+	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Ammo/Title", "Ammo/Count", "Wave", "Time"]:
 		assert_not_null(_label(row_name), "%s is a label" % row_name)
 		if _label(row_name) != null:
 			assert_true(_label(row_name).is_visible_in_tree(), "%s is shown" % row_name)
@@ -104,7 +104,7 @@ func test_numbers_read_as_text_without_a_percentage_overlay() -> void:
 
 
 func test_text_is_light_with_a_dark_outline_on_a_dark_panel() -> void:
-	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Wave", "Time"]:
+	for row_name in ["Health", "Oxygen", "Stamina/Dash", "Ammo/Title", "Ammo/Count", "Wave", "Time"]:
 		var label := _label(row_name)
 		assert_gt(label.get_theme_color("font_color").get_luminance(), 0.9, "%s is near-white" % row_name)
 		assert_gt(label.get_theme_constant("outline_size"), 0, "%s has an outline" % row_name)
@@ -140,3 +140,20 @@ func test_keeps_clear_of_the_crosshair() -> void:
 	var crosshair := Rect2(centre - Vector2.ONE * CROSSHAIR_REACH, Vector2.ONE * CROSSHAIR_REACH * 2.0)
 	assert_gt(panel.get_global_rect().size.x, 0.0, "the panel has laid out")
 	assert_false(panel.get_global_rect().intersects(crosshair), "the panel is off the screen centre")
+
+
+func test_the_ammo_row_sits_under_the_dash_row_and_shows_rounds_or_the_reload() -> void:
+	assert_eq(_row("Ammo").get_index(), _row("Stamina").get_index() + 1, "in the panel, under Dash")
+	assert_eq(_label("Ammo/Title").text, "Ammo")
+	var bar := _bar("Ammo/ReloadBar")
+	hud.show_ammo(13, 20, false, 0.0)
+	assert_eq(_label("Ammo/Count").text, "13 / 20")
+	assert_false(bar.visible, "no reload bar between reloads")
+	hud.show_ammo(0, 20, true, 0.25)
+	assert_eq(_label("Ammo/Count").text, "Reloading")
+	assert_true(bar.is_visible_in_tree(), "the reload shows its progress")
+	assert_almost_eq(bar.get_as_ratio(), 0.25, 0.001)
+	assert_false(bar.show_percentage)
+	hud.show_ammo(20, 20, false, 0.0)
+	assert_eq(_label("Ammo/Count").text, "20 / 20")
+	assert_false(bar.visible)

@@ -15,6 +15,9 @@ var tick := 1.0 / 60.0
 
 
 func before_each() -> void:
+	for n in get_children():  # damage numbers from earlier tests live beside their bacterium
+		if n is DamageNumber:
+			n.free()
 	tick = 1.0 / Engine.physics_ticks_per_second
 	bacterium = _spawn(Vector3.ZERO)
 	bacterium.set_physics_process(false)
@@ -87,7 +90,7 @@ func test_ready_runs_clean_as_a_floating_body_on_the_enemy_layer() -> void:
 func test_starting_values_are_the_named_constants() -> void:
 	assert_eq(Bacterium.SPEED, 3.5)
 	assert_eq(Bacterium.ACCELERATION, 9.0)
-	assert_eq(Bacterium.MAX_HEALTH, 30.0)
+	assert_eq(Bacterium.MAX_HEALTH, 60.0)
 	assert_eq(Bacterium.ATTACK_DAMAGE, 10.0)
 	assert_eq(Bacterium.ATTACK_WIND_UP, 0.45)
 	assert_eq(Bacterium.ATTACK_RECOVERY, 0.9)
@@ -113,9 +116,9 @@ func test_starting_values_are_the_named_constants() -> void:
 	assert_lt(Bacterium.SPEED, SwimMotion.new().max_speed, "the player can outswim it")
 
 
-func test_three_weapon_shots_kill_it() -> void:
+func test_five_weapon_shots_kill_it() -> void:
 	var shot := Weapon.new().damage
-	assert_eq(ceili(Bacterium.MAX_HEALTH / shot), 3)
+	assert_eq(ceili(Bacterium.MAX_HEALTH / shot), 5)
 
 
 func test_a_crowd_held_round_its_target_stays_in_reach() -> void:
@@ -392,8 +395,8 @@ func test_each_bacterium_reacts_alone() -> void:
 
 func test_the_killing_blow_reports_it_once_and_frees_it() -> void:
 	watch_signals(bacterium)
-	bacterium.apply_damage(10.0)
-	bacterium.apply_damage(10.0)
+	for i in 5:
+		bacterium.apply_damage(10.0)
 	assert_signal_emit_count(bacterium, "died", 0, "alive on 10 hp")
 	assert_false(bacterium.is_queued_for_deletion())
 	bacterium.apply_damage(10.0)
@@ -464,3 +467,63 @@ func test_a_knockback_never_drives_it_through_a_wall() -> void:
 	await wait_seconds(1.0)
 	assert_lt(bacterium.global_position.z, -1.7, "it was knocked toward the wall")
 	assert_gt(bacterium.global_position.z, -2.05, "and stopped against its face")
+
+
+func _numbers() -> Array:
+	return get_children().filter(func(n: Node) -> bool: return n is DamageNumber and not n.is_queued_for_deletion())
+
+
+func test_a_health_bar_rides_above_it_always_shown_and_follows_its_health() -> void:
+	var bar: Node3D = bacterium.get_node_or_null("HealthBar")
+	assert_true(bar is HealthBar, "a health bar")
+	if not bar is HealthBar:
+		return
+	assert_true(bar.is_visible_in_tree(), "shown at full health")
+	assert_gt(bar.position.y, 0.6, "above the body")
+	var fill: MeshInstance3D = bar.get_node("Fill")
+	var back: MeshInstance3D = bar.get_node("Back")
+	assert_almost_eq(fill.scale.x, 1.0, EPS)
+	for mesh: MeshInstance3D in [fill, back]:
+		var m := mesh.get_active_material(0) as BaseMaterial3D
+		assert_eq(m.shading_mode, BaseMaterial3D.SHADING_MODE_UNSHADED, "%s reads in any light" % mesh.name)
+	var fill_colour := (fill.get_active_material(0) as BaseMaterial3D).albedo_color
+	var back_colour := (back.get_active_material(0) as BaseMaterial3D).albedo_color
+	assert_gt(fill_colour.get_luminance(), back_colour.get_luminance() + 0.25, "a bright fill on a dark back")
+	bacterium.apply_damage(12.0)
+	assert_almost_eq(fill.scale.x, 0.8, EPS, "48 of 60")
+	assert_almost_eq(fill.position.x, -0.1, EPS, "shrinks toward its left end")
+
+
+func test_the_health_bar_faces_the_camera() -> void:
+	var camera := Camera3D.new()
+	add_child_autofree(camera)
+	camera.global_transform = Transform3D(Basis.from_euler(Vector3(-0.3, 0.8, 0.0)), Vector3(4, 2, 6))
+	camera.make_current()
+	var bar: Node3D = bacterium.get_node("HealthBar")
+	bar._process(0.0)
+	assert_almost_eq(bar.global_basis.z, camera.global_basis.z, Vector3.ONE * EPS)
+
+
+func test_each_damaging_hit_floats_its_amount_which_rises_and_fades() -> void:
+	bacterium.apply_damage(12.0)
+	var numbers := _numbers()
+	assert_eq(numbers.size(), 1, "one number per hit")
+	var number: DamageNumber = numbers[0]
+	assert_eq(number.text, "12")
+	assert_true(number.no_depth_test, "drawn over geometry")
+	assert_eq(number.billboard, BaseMaterial3D.BILLBOARD_ENABLED, "faces the camera")
+	var start := number.global_position
+	assert_gt(start.y, bacterium.global_position.y + 0.5, "starts above the body")
+	number._process(0.3)
+	assert_gt(number.global_position.y, start.y + 0.5, "rising")
+	assert_lt(number.modulate.a, 1.0, "fading")
+	number._process(0.31)
+	assert_true(number.is_queued_for_deletion(), "gone after 0.6 s")
+	bacterium.apply_damage(0.0)
+	assert_eq(_numbers().size(), 0, "no number for a hit that does no damage")
+
+
+func test_the_killing_hit_floats_its_number_too() -> void:
+	bacterium.apply_damage(Bacterium.MAX_HEALTH)
+	assert_true(bacterium.is_queued_for_deletion())
+	assert_eq(_numbers().size(), 1, "it outlives the bacterium")

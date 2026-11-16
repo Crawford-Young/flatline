@@ -5,6 +5,7 @@ var weapon: Weapon
 
 func before_each() -> void:
 	weapon = Weapon.new()
+	weapon.magazine_size = 100000  # these pin the fire rate; test_weapon_magazine pins the magazine
 
 
 func test_ready_to_fire_initially() -> void:

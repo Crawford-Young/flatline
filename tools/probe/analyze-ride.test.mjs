@@ -418,3 +418,30 @@ test("the capture this format replaced still analyzes", () => {
   assert.equal(r.stop.episodes, 1);
   assert.match(formatReport(r), /dash charges\s+n\/a \(format v3 capture: single cooldown\)/);
 });
+
+// --- format v5: the magazine and reloads ---
+
+test("v5: reload count, manual and automatic, from the reload events", () => {
+  const cap = v4Capture(rest(30), []);
+  cap.header.version = 5;
+  cap.events = [
+    { t: 0.05, type: "reload", manual: false },
+    { t: 0.1, type: "reload", manual: true },
+    { t: 0.2, type: "reload", manual: false },
+  ];
+  const r = analyze(cap);
+  assert.deepEqual(r.reloads, { count: 3, manual: 1, automatic: 2 });
+  assert.match(formatReport(r), /reloads\s+3 \(1 manual, 2 automatic\)/);
+  cap.events = [];
+  assert.match(formatReport(analyze(cap)), /reloads\s+0 \(0 manual, 0 automatic\)/);
+});
+
+test("v1 to v4 captures still analyze and say they carry no reload data", () => {
+  const v4 = v4Capture([...rest(3), ...hold(10, 8), ...coast(8, 2)], []);
+  for (const cap of [capture(rest(3)), capture(rest(3), [], []), runCapture(10), v4]) {
+    const r = analyze(cap);
+    assert.equal(r.reloads, null);
+    assert.match(formatReport(r), /reloads\s+n\/a \(no reload data before format v5\)/);
+  }
+  assert.equal(analyze(v4).stop.episodes, 1, "the v4 motion lines still read");
+});

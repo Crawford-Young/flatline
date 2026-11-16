@@ -3,9 +3,9 @@ extends RefCounted
 ## Visual-only recoil for the view: each shot adds an upward pitch offset (capped) that decays
 ## exponentially back to zero. The aim never reads it; only the rendering camera does.
 
-const KICK_ANGLE := deg_to_rad(1.0)  ## rad of upward pitch added per shot
-const MAX_ANGLE := deg_to_rad(3.0)  ## rad; stacked kicks stop here
-const RECOVERY_RATE := 18.0  ## 1/s; angle *= exp(-rate * t), 90% recovered in ln(10)/rate = 0.128 s
+const KICK_ANGLE := deg_to_rad(1.8)  ## rad of upward pitch added per shot
+const MAX_ANGLE := deg_to_rad(6.0)  ## rad; stacked kicks stop here
+const RECOVERY_RATE := 10.0  ## 1/s; angle *= exp(-rate * t), 90% recovered in ln(10)/rate = 0.23 s
 const REST_ANGLE := 0.00001  ## rad; below this the kick snaps to exactly zero
 
 var kick_angle := KICK_ANGLE

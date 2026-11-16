@@ -10,6 +10,7 @@ signal finished
 ## burst from rest follows: dash 2 (view-forward), a press 0.25 s later (the burst is over, the
 ## 0.3 s min gap is not) that must not start a dash, dashes 3 and 4 spending the last charges, and
 ## a press with no charge left that must not start one either. The capture shows exactly four.
+## After the motion: a 1 s burst of fire, then one manual reload that runs to its end.
 const TIMELINE: Array[Dictionary] = [
 	{"for": 0.5},
 	{"for": 0.5, "hold": &"swim_left"},
@@ -32,6 +33,8 @@ const TIMELINE: Array[Dictionary] = [
 	{"for": 1.5},
 	{"for": 1.0, "hold": &"fire"},
 	{"for": 0.5},
+	{"for": 0.1, "with": &"reload"},
+	{"for": 1.7},
 ]
 
 var player: Player

@@ -6,7 +6,7 @@ extends CharacterBody3D
 ## it swells and turns amber for the wind-up, and the bite lands only if the victim is still in
 ## reach as it ends. It collides with the world only: other bacteria and the player pass through
 ## it, and a push from ChaseSteering spreads a crowd round its target. A hit flashes and swells it,
-## breaks a wind-up and knocks it back; the killing blow emits `died` with itself and frees it.
+## breaks a wind-up and knocks it back; a health bar rides above it and every damaging hit floats a damage number; the killing blow emits `died` with itself and frees it.
 
 signal died(bacterium: Bacterium)
 ## Only a bite that lands; a whiff emits nothing.
@@ -19,7 +19,9 @@ const SPEED := 3.5  ## m/s cruise; the player's max swim speed is 7
 ## m/s^2 toward the steering velocity: 3.5 / 9 = 0.39 s from rest to cruise (24 ticks at 60 Hz),
 ## a cruise stop in the same, and a right-angle turn at cruise in 3.5 * sqrt(2) / 9 = 0.55 s.
 const ACCELERATION := 9.0
-const MAX_HEALTH := 30.0  ## hit points: three 10-damage shots
+const MAX_HEALTH := 60.0  ## hit points: five 12-damage shots
+const DAMAGE_NUMBER := preload("res://scenes/damage_number.tscn")
+const DAMAGE_NUMBER_HEIGHT := 0.9  ## m above its centre a damage number starts, at the health bar
 const ATTACK_DAMAGE := 10.0  ## hit points per bite
 ## s from entering reach to the jaws closing (27 ticks): longer than a 0.22 s dash, so a dash
 ## started as it swells clears the 1.5 m reach before the bite.
@@ -63,6 +65,7 @@ var _body_color: Color
 @onready var _visual: Node3D = $Visual
 @onready var _cell: Node3D = $Visual/Cell
 @onready var _body: MeshInstance3D = $Visual/Cell/Body
+@onready var _health_bar: HealthBar = $HealthBar
 
 
 func _ready() -> void:
@@ -98,6 +101,8 @@ func apply_damage(amount: float, direction := Vector3.ZERO) -> void:
 	if health.is_dead():
 		return
 	var killed := health.damage(amount)
+	if amount > 0.0:
+		_show_damage_number(amount)
 	_reaction.trigger()
 	if killed:
 		_show_state()
@@ -151,8 +156,16 @@ func _face(direction: Vector3) -> void:
 	_visual.global_basis = Basis.looking_at(forward, up)
 
 
+## A number that rises and fades from the health bar; it lives beside the bacterium so a kill does not cut it short.
+func _show_damage_number(amount: float) -> void:
+	var number: DamageNumber = DAMAGE_NUMBER.instantiate()
+	number.setup(amount, global_position + Vector3.UP * DAMAGE_NUMBER_HEIGHT)
+	get_parent().add_child(number)
+
+
 ## The hit flash (white glow, swell) wins over the wind-up's amber glow; the swells add.
 func _show_state() -> void:
+	_health_bar.set_fraction(health.current / health.max_health)
 	var flash := _reaction.strength()
 	var charge := attack.wind_up_progress()
 	_cell.scale = Vector3.ONE * (1.0 + PUNCH_SCALE * flash + WIND_UP_SWELL * charge)

@@ -93,3 +93,6 @@ func test_defaults_are_the_named_feel_constants() -> void:
 	assert_lt(CameraKick.KICK_ANGLE, deg_to_rad(3.0), "a small kick, not a view jump")
 	assert_gte(CameraKick.MAX_ANGLE, CameraKick.KICK_ANGLE, "the cap allows at least one full kick")
 	assert_gt(CameraKick.RECOVERY_RATE, 0.0, "it recovers")
+	assert_almost_eq(CameraKick.KICK_ANGLE, deg_to_rad(1.8), EPS)
+	assert_almost_eq(CameraKick.MAX_ANGLE, deg_to_rad(6.0), EPS)
+	assert_eq(CameraKick.RECOVERY_RATE, 10.0)

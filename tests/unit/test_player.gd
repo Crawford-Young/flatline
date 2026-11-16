@@ -4,7 +4,7 @@ extends GutTest
 
 const PLAYER := preload("res://scenes/player.tscn")
 const MOVE_ACTIONS: Array[StringName] = [
-	&"swim_forward", &"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down", &"fire", &"dash"]
+	&"swim_forward", &"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down", &"fire", &"dash", &"reload"]
 const EPS := 0.0001
 const DUMMY := preload("res://tests/unit/support/damage_dummy.gd")
 const BACTERIUM := preload("res://scenes/bacterium.tscn")
@@ -413,7 +413,7 @@ func test_body_is_a_humanoid_stand_in_about_1_8_m_tall() -> void:
 	assert_not_null(player.get_node_or_null("Body/LegRight"))
 	assert_not_null(player.get_node_or_null("Body/ArmLeft"))
 	assert_not_null(player.get_node_or_null("Body/Core"))
-	assert_not_null(player.get_node_or_null("Body/WeaponArm/Weapon"))
+	assert_not_null(player.get_node_or_null("Body/WeaponArm/Kickback/Weapon"))
 
 
 func test_visor_is_in_front_of_the_body_along_the_view_forward() -> void:
@@ -795,3 +795,58 @@ func test_crosshair_ray_lands_on_an_enemy() -> void:
 	await wait_physics_frames(2)
 	_ticks(1)
 	assert_almost_eq(player.aim_point.z, -9.5, 0.05, "on the bacterium's near surface, not the far point")
+
+
+func test_each_shot_spends_a_round_and_the_emptying_shot_reloads_by_itself() -> void:
+	player.weapon.magazine_size = 2
+	watch_signals(player)
+	Input.action_press(&"fire")
+	_ticks(1)
+	assert_eq(player.weapon.rounds_left(), 1)
+	assert_signal_emit_count(player, "reload_started", 0)
+	_ticks(roundi(player.weapon.fire_interval() / tick) + 1)
+	assert_signal_emit_count(player, "fired", 2)
+	assert_true(player.weapon.is_reloading())
+	assert_eq(get_signal_parameters(player, "reload_started"), [false], "automatic")
+	_ticks(30)
+	assert_signal_emit_count(player, "fired", 2, "no shot while reloading")
+
+
+func test_the_reload_key_reloads_a_partial_magazine_once_per_press() -> void:
+	watch_signals(player)
+	Input.action_press(&"reload")
+	_ticks(1)
+	assert_false(player.weapon.is_reloading(), "a full magazine does not reload")
+	Input.action_release(&"reload")
+	_ticks(1)
+	player.weapon.try_fire()
+	Input.action_press(&"reload")
+	_ticks(1)
+	assert_true(player.weapon.is_reloading())
+	assert_eq(get_signal_parameters(player, "reload_started"), [true], "manual")
+	_ticks(roundi(player.weapon.reload_time / tick) + 2)
+	player.weapon.try_fire()
+	_ticks(1)
+	assert_signal_emit_count(player, "reload_started", 1, "a held key does not reload again")
+
+
+func test_a_shot_snaps_the_arm_model_back_without_moving_the_muzzle_or_the_aim() -> void:
+	_wall_ahead()
+	await wait_physics_frames(3)
+	var kickback: Node3D = player.get_node("Body/WeaponArm/Kickback")
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+	assert_eq(kickback.position, Vector3.ZERO, "at rest")
+	_ticks(1)
+	var rest_muzzle := muzzle.global_position
+	var rest_forward := -arm.global_basis.z
+	var rest_aim := player.aim_point
+	Input.action_press(&"fire")
+	_ticks(1)
+	assert_almost_eq(kickback.position.z, ArmKick.KICK_DISTANCE, EPS, "the model slid back along the arm")
+	assert_almost_eq(muzzle.global_position, rest_muzzle, Vector3.ONE * EPS, "the shot origin did not move")
+	assert_almost_eq(-arm.global_basis.z, rest_forward, Vector3.ONE * EPS, "nor the arm's aim")
+	assert_almost_eq(player.aim_point, rest_aim, Vector3.ONE * EPS)
+	Input.action_release(&"fire")
+	await wait_seconds(1.0)
+	assert_eq(kickback.position.z, 0.0, "it settles back")

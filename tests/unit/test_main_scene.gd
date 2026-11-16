@@ -22,6 +22,7 @@ func before_each() -> void:
 
 func after_each() -> void:
 	Input.action_release(&"fire")
+	Input.action_release(&"reload")
 
 
 func _player() -> Player:
@@ -502,3 +503,39 @@ func test_shooting_a_bacterium_from_the_spawn_damages_it_and_shows_the_hit_marke
 	Input.action_release(&"fire")
 	assert_lt(target.health.current, Bacterium.MAX_HEALTH, "the shot hurt it")
 	assert_true(marker.visible, "the HUD confirmed the hit")
+
+
+func test_hud_shows_the_ammo_live() -> void:
+	_hold_waves()
+	await wait_process_frames(1)
+	assert_eq(_hud_text("Ammo/Count"), "20 / 20")
+	_player().weapon.try_fire()
+	await wait_process_frames(1)
+	assert_eq(_hud_text("Ammo/Count"), "19 / 20")
+	_player().weapon.try_reload()
+	await wait_process_frames(1)
+	assert_eq(_hud_text("Ammo/Count"), "Reloading")
+
+
+## A real R: the key event reaches the end screen and the reload action reads as held.
+func _press_r_everywhere() -> void:
+	Input.action_press(&"reload")
+	_press_r()
+	await wait_physics_frames(2)
+	Input.action_release(&"reload")
+	await wait_physics_frames(1)
+
+
+func test_r_reloads_mid_run_and_restarts_after_the_end_never_both() -> void:
+	_hold_waves()
+	var reloads := _count_reloads()
+	_player().weapon.try_fire()
+	await _press_r_everywhere()
+	assert_true(_player().weapon.is_reloading(), "mid-run R reloads")
+	assert_eq(reloads[0], 0, "and never restarts")
+	_player().apply_damage(Player.MAX_HEALTH)
+	_player().weapon = Weapon.new()
+	_player().weapon.try_fire()
+	await _press_r_everywhere()
+	assert_eq(reloads[0], 1, "after the end R restarts")
+	assert_false(_player().weapon.is_reloading(), "and the player, input off, does not reload")
