@@ -5,6 +5,7 @@ config_version=5
 
 config/name="Flatline"
 run/main_scene="res://scenes/main.tscn"
+run/main_scene.ride="res://tools/probe/ride_probe.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
 
 [editor_plugins]

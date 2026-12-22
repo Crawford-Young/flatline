@@ -1,5 +1,5 @@
 .godot/
-export_presets.cfg
+build/
 node_modules/
 *.tmp
 *.blend1

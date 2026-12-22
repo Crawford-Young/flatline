@@ -125,6 +125,12 @@ func to_json() -> String:
 	return JSON.stringify(to_dict())
 
 
+## The captures folder: the project's own from source, the user data folder in an exported build,
+## where res:// is read-only.
+static func capture_dir(packaged: bool) -> String:
+	return "user://captures" if packaged else "res://captures"
+
+
 ## Where to write a capture: `dir`/ride_<stamp>.json, or ride_<stamp>_<n>.json (n from 2) when an
 ## earlier run in the same second already took that name.
 static func free_path(dir: String, stamp: String) -> String:
