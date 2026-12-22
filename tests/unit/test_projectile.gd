@@ -44,6 +44,7 @@ func test_hit_calls_apply_damage_with_carried_damage_then_frees() -> void:
 	var p := _projectile(Vector3.FORWARD, 12.5)
 	await wait_physics_frames(20)
 	assert_eq(dummy.received, [12.5] as Array[float])
+	assert_eq(dummy.directions, [Vector3.FORWARD] as Array[Vector3], "every target is told the flight direction")
 	assert_false(is_instance_valid(p), "projectile frees itself on hit")
 
 

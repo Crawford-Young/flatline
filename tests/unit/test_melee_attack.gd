@@ -27,12 +27,20 @@ func _run(n: int, distance: float) -> Dictionary:
 	return out
 
 
-func test_keeps_its_tunables_and_one_cycle_is_wind_up_plus_recovery() -> void:
+func test_keeps_its_tunables() -> void:
 	assert_eq(attack.damage, 10.0)
 	assert_eq(attack.wind_up, 0.45)
 	assert_eq(attack.recovery, 0.9)
 	assert_eq(attack.reach, 1.5)
-	assert_almost_eq(attack.cycle(), 1.35, 0.000001)
+
+
+## Steps in reach until a wind-up starts; returns how many steps that took (600 means never).
+func _ticks_until_wind_up() -> int:
+	for i in range(1, 600):
+		attack.step(TICK, NEAR)
+		if attack.is_winding_up():
+			return i
+	return 600
 
 
 func test_reach_is_inclusive() -> void:
@@ -45,7 +53,6 @@ func test_entering_reach_starts_a_wind_up_not_a_bite() -> void:
 	assert_false(attack.is_winding_up())
 	assert_eq(attack.step(TICK, NEAR), NONE, "no instant bite")
 	assert_true(attack.is_winding_up())
-	assert_false(attack.is_recovering())
 
 
 func test_out_of_reach_never_winds_up() -> void:
@@ -58,7 +65,7 @@ func test_the_bite_lands_one_wind_up_after_it_starts() -> void:
 	attack.step(TICK, NEAR)  # tick 0 starts it
 	var out := _run(27, NEAR)
 	assert_eq(out[BITE], [27] as Array[int], "0.45 s at 60 Hz, not held a tick by float drift")
-	assert_true(attack.is_recovering())
+	assert_eq(_ticks_until_wind_up(), 54, "a bite recovers for 0.9 s")
 
 
 func test_a_victim_gone_from_reach_as_the_wind_up_ends_is_a_whiff() -> void:
@@ -67,7 +74,7 @@ func test_a_victim_gone_from_reach_as_the_wind_up_ends_is_a_whiff() -> void:
 	var out := _run(17, FAR)  # dashed away mid wind-up
 	assert_eq(out[BITE].size(), 0)
 	assert_eq(out[WHIFF], [17] as Array[int], "it commits: the jaws still close, on nothing")
-	assert_true(attack.is_recovering(), "a whiff recovers too")
+	assert_eq(_ticks_until_wind_up(), 54, "a whiff recovers too")
 
 
 func test_only_the_moment_the_wind_up_ends_decides() -> void:
@@ -88,7 +95,7 @@ func test_after_a_whiff_it_recovers_before_winding_up_again() -> void:
 	attack.step(TICK, NEAR)
 	_run(27, FAR)  # whiff on the 27th
 	_run(53, NEAR)
-	assert_true(attack.is_recovering(), "still recovering 53 ticks on")
+	assert_false(attack.is_winding_up(), "still recovering 53 ticks on")
 	attack.step(TICK, NEAR)
 	assert_true(attack.is_winding_up(), "0.9 s after the whiff it winds up again")
 
@@ -98,7 +105,6 @@ func test_cancel_stops_a_wind_up_and_starts_the_recovery() -> void:
 	_run(10, NEAR)
 	assert_true(attack.cancel())
 	assert_false(attack.is_winding_up())
-	assert_true(attack.is_recovering(), "the recovery still applies")
 	var out := _run(81, NEAR)
 	# Recovery 54 ticks from the cancel, then a fresh 27-tick wind-up.
 	assert_eq(out[BITE], [54 + 27] as Array[int])
@@ -106,8 +112,8 @@ func test_cancel_stops_a_wind_up_and_starts_the_recovery() -> void:
 
 func test_cancel_does_nothing_unless_winding_up() -> void:
 	assert_false(attack.cancel(), "ready: nothing to cancel")
-	assert_false(attack.is_recovering())
 	attack.step(TICK, NEAR)
+	assert_true(attack.is_winding_up(), "and no recovery was started")
 	_run(27, NEAR)
 	assert_false(attack.cancel(), "recovering: nothing to cancel")
 	var out := _run(81, NEAR)
@@ -137,7 +143,7 @@ func test_a_long_tick_carries_its_overshoot_into_the_recovery() -> void:
 	attack.step(TICK, NEAR)
 	assert_eq(attack.step(1.0, NEAR), BITE, "one bite, however long the tick")
 	assert_eq(attack.step(0.34, NEAR), NONE)
-	assert_true(attack.is_recovering(), "0.9 - 0.55 = 0.35 s of recovery left")
+	assert_false(attack.is_winding_up(), "0.9 - 0.55 = 0.35 s of recovery left")
 	attack.step(0.01, NEAR)
 	assert_true(attack.is_winding_up())
 

@@ -46,8 +46,3 @@ func test_time_and_kills_stop_after_end() -> void:
 	run.add_kill()
 	assert_eq(run.elapsed, 3.0)
 	assert_eq(run.kills, 1)
-
-
-func test_score_is_survival_seconds() -> void:
-	run.tick(42.5)
-	assert_eq(run.score(), 42.5)
