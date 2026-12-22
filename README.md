@@ -18,7 +18,7 @@ The first stage is a greybox: shapes and movement, no art yet. Built with Godot 
 | Space / Ctrl | Swim up / down |
 | Left Shift | Dash along the swim direction, or straight ahead when still |
 | Left mouse | Fire; hold to keep firing |
-| R | Reload; after the run has ended, restart |
+| R | Reload (an empty magazine reloads by itself); after the run has ended, restart |
 | Esc | Release the cursor; click to capture it again |
 
 ## The run
@@ -31,9 +31,9 @@ The first stage is a greybox: shapes and movement, no art yet. Built with Godot 
 
 ## Feel numbers
 
-These are the values the game ships with. Each lives as a constant or default in the script named.
+These are the main values the game ships with. Each lives as a constant or default in the script named.
 
-| Swim and dash | Value | Script |
+| Player | Value | Script |
 |---|---|---|
 | Top swim speed | 7 m/s | `swim_motion` |
 | Acceleration / braking | 26 / 12 m/s² | `swim_motion` |
@@ -41,6 +41,8 @@ These are the values the game ships with. Each lives as a constant or default in
 | Dash | 18 m/s for 0.22 s; exit speed carries on | `dash` |
 | Shortest time between dash starts | 0.3 s | `dash` |
 | Dash charges | 3, one back every 2.5 s | `stamina` |
+| Your health | 100 | `player` |
+| Mouse look | 0.0025 rad per pixel | `player` |
 
 | Weapon | Value | Script |
 |---|---|---|
@@ -52,16 +54,18 @@ These are the values the game ships with. Each lives as a constant or default in
 
 | Camera | Value | Script |
 |---|---|---|
+| Place | 0.55 m to the right of the head, 2.6 m behind | `player.tscn` |
 | Follow lag | 0.09 s time constant, at most 0.7 m behind | `camera_follow` |
-| Field of view at rest / swimming / dashing | 75° / 79° / 87° | `motion_feel` |
-| Camera roll when strafing | 2° | `motion_feel` |
-| Body bank into the motion | 12° | `motion_feel` |
+| Field of view at rest / swimming / dashing | 75° / 79° / 87°, eased at 6 /s | `motion_feel` |
+| Camera roll when strafing | 2°, eased at 8 /s | `motion_feel` |
+| Body bank into the motion | 12°, eased at 8 /s | `motion_feel` |
 
 | Bacterium | Value | Script |
 |---|---|---|
 | Speed / acceleration | 3.5 m/s / 9 m/s² | `bacterium` |
 | Health / bite damage | 60 / 10 | `bacterium` |
 | Reach, wind-up, recovery | 1.5 m, 0.45 s, 0.9 s | `bacterium` |
+| Stops short of its target / keeps apart from others | 1.1 m / 1.2 m | `bacterium` |
 | Knockback / stagger when shot | 4 m/s / 0.2 s | `bacterium` |
 
 ## Work on it
@@ -70,13 +74,13 @@ These are the values the game ships with. Each lives as a constant or default in
 |---|---|
 | `just run` | Play |
 | `just ride` | Play and record a capture to `captures/ride_<stamp>.json` |
-| `just analyze` | Speeds, dashes, shots, damage and run numbers from the newest capture; `file=<path>` for another |
+| `just analyze` | Speeds, dashes, shots, damage and run numbers from the newest capture; `just analyze <path>` for another |
 | `just ride-scripted` | A headless ride on fixed inputs, to prove the recorder and analyzer |
 | `just edit` | Open the editor |
 | `just test` | Unit tests (GUT, headless) |
 | `just test-probe` | Analyzer tests (node) |
 | `just import` | Import assets; run it after adding or changing one |
-| `just launch` | Run 600 frames headless and fail on any error |
+| `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
 
 The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`.
