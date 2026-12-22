@@ -78,7 +78,6 @@ func test_ready_runs_clean_as_a_floating_body_on_the_enemy_layer() -> void:
 	assert_eq(ProjectSettings.get_setting("layer_names/3d_physics/layer_3"), "enemy")
 	assert_eq(bacterium.collision_layer, ENEMY_LAYER, "on the enemy layer only")
 	assert_eq(bacterium.collision_mask, 1, "collides with the world only")
-	assert_true(bacterium.is_in_group(Bacterium.GROUP))
 	var shapes := bacterium.find_children("*", "CollisionShape3D", true, false)
 	assert_eq(shapes.size(), 1)
 	var sphere := (shapes[0] as CollisionShape3D).shape as SphereShape3D
@@ -191,12 +190,12 @@ func test_swims_straight_at_a_far_target_gathering_speed_to_cruise_in_3d() -> vo
 
 
 func test_velocity_eases_toward_the_steering_velocity_with_its_neighbours() -> void:
-	var other := _spawn(Vector3(0.4, 0, 0))
-	other.set_physics_process(false)
+	var other := Vector3(0.4, 0, 0)
 	var goal := Vector3(0, 0, -10)
-	bacterium.set_target(goal, null)
+	var crowd: Array[Vector3] = [bacterium.global_position, other]  # itself included, as main sends it
+	bacterium.set_target(goal, null, crowd)
 	# Read before the tick: the steering sees where it starts, whatever move_and_slide does after.
-	var neighbours: Array[Vector3] = [other.global_position]
+	var neighbours: Array[Vector3] = [other]
 	var steer := bacterium.steering.velocity(bacterium.global_position, goal, neighbours)
 	_ticks(bacterium, 1)
 	var expected := Vector3.ZERO.move_toward(steer, Bacterium.ACCELERATION * tick)

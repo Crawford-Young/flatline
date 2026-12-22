@@ -261,6 +261,24 @@ func test_a_far_bacterium_goes_for_the_nearest_living_tissue() -> void:
 	assert_almost_eq(b.global_position.distance_to(b.target_position), nearest, 0.0001, "of the nearest unit")
 
 
+func test_bacteria_after_the_same_target_push_each_other_apart() -> void:
+	main.wave_director.base_count = 2
+	main.wave_director.spawn_interval = tick
+	_start_waves_now()
+	_hand_tick(3)
+	var pair := _bacteria()
+	assert_eq(pair.size(), 2)
+	pair[1].global_position = pair[0].global_position + Vector3(0.4, 0, 0)
+	_hand_tick(1)
+	assert_eq(pair[0].target_position, pair[1].target_position, "both go for the same bite point")
+	var before := pair[1].global_position.x - pair[0].global_position.x
+	for i in 30:
+		_hand_tick(1)
+		for b in pair:
+			b._physics_process(tick)
+	assert_gt(pair[0].global_position.distance_to(pair[1].global_position), before + 0.1, "main tells each where the other is")
+
+
 func test_dead_tissue_is_never_a_target() -> void:
 	_start_waves_now()
 	_hand_tick(1)
