@@ -33,6 +33,11 @@ static func time(seconds: float) -> String:
 	return "Time %s" % clock(seconds)
 
 
+## Rounds left out of the magazine; the running reload instead while there is one.
+static func ammo(rounds: int, magazine: int, reloading: bool) -> String:
+	return "Reloading" if reloading else "%d / %d" % [rounds, magazine]
+
+
 static func end_reason(reason: RunState.EndReason) -> String:
 	match reason:
 		RunState.EndReason.PLAYER_DEAD:

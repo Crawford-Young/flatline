@@ -9,7 +9,6 @@ extends CanvasLayer
 
 const PIP_FULL := Color(0.55, 1.0, 0.65)  ## a charge ready to spend
 const PIP_EMPTY := Color(0.22, 0.24, 0.28)  ## a spent charge, refilling
-const RELOADING_TEXT := "Reloading"
 
 @onready var _health: Label = $Panel/Rows/Health
 @onready var _health_bar: ProgressBar = $Panel/Rows/HealthBar
@@ -39,6 +38,6 @@ func show_run(health: float, max_health: float, oxygen: float, max_oxygen: float
 
 ## Rounds left of the magazine; while a reload runs, Reloading and its progress (0 to 1) instead.
 func show_ammo(rounds: int, magazine: int, reloading: bool, progress: float) -> void:
-	_ammo.text = RELOADING_TEXT if reloading else "%d / %d" % [rounds, magazine]
+	_ammo.text = RunText.ammo(rounds, magazine, reloading)
 	_reload_bar.visible = reloading
 	_reload_bar.value = progress
