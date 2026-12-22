@@ -10,6 +10,8 @@ const SHOULDER := 0.55  ## m to the right of the pivot
 const ARM := 2.6  ## m behind the shoulder
 const BALL_RADIUS := 0.25  ## m the camera keeps from walls; its near-plane corners are 0.22 m out
 const SPARE := 0.01  ## m; see _sweep
+const STEP := 0.2  ## m between the checks of a sweep; under BALL_RADIUS, so none can pass through a wall
+const HALVINGS := 6  ## of the step that met a wall: stops within 4 mm of it
 const WALL_MASK := 1  ## the arena; enemies never move the camera
 const AIM_MASK := 0xFFFFFFFF  ## the crosshair also lands on enemies
 const AIM_DISTANCE := 500.0  ## m to the far point used when nothing is under the crosshair
@@ -78,14 +80,30 @@ func crosshair_point() -> Vector3:
 	return to if hit.is_empty() else hit.position
 
 
-## How far toward `to` the ball gets before a wall. A cast ignores any wall its start touches, so each
-## leg's ball is SPARE smaller than the one before: it always starts clear of what stopped the last.
+## How far toward `to` the ball gets before a wall. It goes in short steps and checks each one: one long
+## cast can miss a wall it grazes, and ignores any wall it starts on. So every leg starts where the last
+## was found clear, and its ball is SPARE smaller, to run along the wall that stopped the last.
 func _sweep(from: Vector3, to: Vector3, legs_after: int) -> Vector3:
 	_ball.radius = BALL_RADIUS + SPARE * legs_after
+	var steps := ceili(from.distance_to(to) / STEP)
+	var clear := 0.0
+	for i in steps:
+		var next := (i + 1.0) / steps
+		if _hits_wall(from.lerp(to, next)):
+			for halving in HALVINGS:
+				var middle := (clear + next) / 2.0
+				if _hits_wall(from.lerp(to, middle)):
+					next = middle
+				else:
+					clear = middle
+			return from.lerp(to, clear)
+		clear = next
+	return to
+
+
+func _hits_wall(at: Vector3) -> bool:
 	var query := PhysicsShapeQueryParameters3D.new()
 	query.shape = _ball
-	query.transform.origin = from
-	query.motion = to - from
+	query.transform.origin = at
 	query.collision_mask = WALL_MASK
-	var safe := get_world_3d().direct_space_state.cast_motion(query)[0]
-	return to if safe == 1.0 else from + query.motion * safe
+	return not get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
