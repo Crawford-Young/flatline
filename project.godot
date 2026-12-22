@@ -76,6 +76,11 @@ reload={
 3d_physics/layer_2="player"
 3d_physics/layer_3="enemy"
 
+[physics]
+
+common/physics_interpolation=true
+common/physics_jitter_fix=0.0
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

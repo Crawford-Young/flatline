@@ -3,6 +3,7 @@
 [ext_resource type="Script" path="res://scripts/damage_number.gd" id="1_number"]
 
 [node name="DamageNumber" type="Label3D"]
+physics_interpolation_mode = 2
 pixel_size = 0.001
 billboard = 1
 no_depth_test = true

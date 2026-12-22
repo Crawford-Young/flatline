@@ -71,6 +71,7 @@ fog_light_color = Color(0.32, 0.12, 0.14, 1)
 fog_density = 0.018
 
 [node name="LungArena" type="Node3D"]
+physics_interpolation_mode = 2
 script = ExtResource("1_arena")
 
 [node name="WorldEnvironment" type="WorldEnvironment" parent="."]

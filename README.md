@@ -49,8 +49,8 @@ These are the main values the game ships with. Each lives as a constant or defau
 | Fire rate / damage | 5 per second / 12 | `weapon` |
 | Shot speed / range | 90 m/s / 120 m | `weapon`, `projectile` |
 | Magazine / reload | 20 rounds / 1.5 s | `weapon` |
-| View kick per shot (looks only) | 1.8°, at most 6°, recovers at 10 /s | `camera_kick` |
-| Arm kick per shot (looks only) | 0.12 m, recovers at 10 /s | `arm_kick` |
+| View kick per shot (looks only) | 1.8°, at most 6°, recovers at 10 /s | `camera_rig` |
+| Arm kick per shot (looks only) | 0.12 m, recovers at 10 /s | `player_model` |
 
 | Camera | Value | Script |
 |---|---|---|
