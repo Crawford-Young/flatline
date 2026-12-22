@@ -1,6 +1,6 @@
 # CLAUDE.md — Flatline
 
-Repo-specific notes only. Standards: [`../CLAUDE.md`](../CLAUDE.md) and [`../../CLAUDE.md`](../../CLAUDE.md). Recipes, controls and every feel number: `README.md`. What each script does: the comment at its top.
+Repo-specific notes only. Standards: [`../CLAUDE.md`](../CLAUDE.md) and [`../../CLAUDE.md`](../../CLAUDE.md). Recipes, controls and the main feel numbers: `README.md`. What each script does: the comment at its top.
 
 Tracking: GitHub issues in Crawford-Young/flatline.
 
