@@ -7,7 +7,7 @@ extends CharacterBody3D
 ## kicks the view and snaps the arm model back (ArmKick); a shot that damages something shows the hit marker.
 ## The kick is visual only: it tilts the Camera3D on its CameraMount, and the aim reads the unkicked mount.
 ## The camera pivot trails the head (CameraFollow) in the physics tick, before the aim reads the view, so
-## the shots go where the lagged picture's crosshair is; mouse look turns the pivot instantly.
+## the shots go where the lagged picture's crosshair is, at point-blank range too (SwimControls.shot_origin); mouse look turns the pivot instantly.
 ## MotionFeel widens the FOV with speed, rolls the Camera3D into a strafe and banks the Body model.
 ## Enemies hurt it through apply_damage; `died` fires once when its Health runs out.
 
@@ -172,8 +172,9 @@ func _try_dash() -> void:
 
 
 func _fire() -> void:
-	var origin := _muzzle.global_position
-	var direction := SwimControls.arm_direction(origin, aim_point, -_view.global_basis.z)
+	var view_forward := -_view.global_basis.z
+	var origin := SwimControls.shot_origin(_muzzle.global_position, aim_point, _view.global_position, view_forward)
+	var direction := SwimControls.arm_direction(origin, aim_point, view_forward)
 	var shot: Node3D = PROJECTILE.instantiate()
 	shot.setup(origin, direction, weapon.projectile_speed, weapon.damage, get_rid())
 	shot.connect("damaged", _on_shot_damaged)  # a String: &"..." literals here name input actions only

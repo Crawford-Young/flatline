@@ -80,16 +80,6 @@ func test_look_yaw_wraps_into_minus_pi_to_pi() -> void:
 	assert_almost_eq(look.x, 4.0 - TAU, EPS)
 
 
-func test_aim_direction_points_at_target() -> void:
-	var dir := SwimControls.aim_direction(Vector3(1, 2, 3), Vector3(1, 2, -7), Vector3.RIGHT)
-	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
-
-
-func test_aim_direction_is_unit_length() -> void:
-	var dir := SwimControls.aim_direction(Vector3.ZERO, Vector3(3, 4, 12), Vector3.RIGHT)
-	assert_almost_eq(dir.length(), 1.0, EPS)
-
-
 func test_arm_direction_points_at_a_far_front_target() -> void:
 	var dir := SwimControls.arm_direction(Vector3(1, 1, 0), Vector3(1, 1, -10), Vector3(0, 0, -1))
 	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
@@ -115,6 +105,20 @@ func test_arm_direction_uses_view_forward_when_target_is_behind() -> void:
 	assert_almost_eq(side, Vector3(0, 0, -1), Vector3.ONE * EPS, "exactly abeam counts as not in front")
 
 
-func test_aim_direction_falls_back_when_target_is_origin() -> void:
-	var dir := SwimControls.aim_direction(Vector3(5, 5, 5), Vector3(5, 5, 5), Vector3(0, 0, -3))
-	assert_almost_eq(dir, Vector3(0, 0, -1), Vector3.ONE * EPS)
+func test_shot_leaves_the_muzzle_when_it_can_aim_at_the_target() -> void:
+	var muzzle := Vector3(0.3, 0.4, -1.0)
+	var origin := SwimControls.shot_origin(muzzle, Vector3(0.5, 0.8, -9.0), Vector3(0.5, 0.8, 2.6), Vector3(0, 0, -1))
+	assert_eq(origin, muzzle)
+
+
+func test_shot_at_a_target_the_muzzle_is_past_starts_just_short_of_it_on_the_view_ray() -> void:
+	var target := Vector3(0.5, 0.8, -0.6)
+	var origin := SwimControls.shot_origin(Vector3(0.3, 0.4, -1.0), target, Vector3(0.5, 0.8, 2.6), Vector3(0, 0, -2))
+	assert_almost_eq(origin, target + Vector3(0, 0, SwimControls.CONTACT_GAP), Vector3.ONE * EPS)
+	assert_almost_eq(SwimControls.arm_direction(origin, target, Vector3(0, 0, -2)), Vector3(0, 0, -1), Vector3.ONE * EPS)
+
+
+func test_point_blank_shot_never_starts_behind_the_view() -> void:
+	var view := Vector3(0.5, 0.8, 2.6)
+	var origin := SwimControls.shot_origin(Vector3(0.3, 0.4, -1.0), view + Vector3(0, 0, -0.1), view, Vector3(0, 0, -1))
+	assert_almost_eq(origin, view, Vector3.ONE * EPS)

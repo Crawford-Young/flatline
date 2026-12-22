@@ -4,10 +4,11 @@ extends RefCounted
 
 ## Pitch stops short of straight up/down so the view basis never flips.
 const MAX_PITCH := deg_to_rad(85.0)
-const MIN_AIM_LENGTH_SQUARED := 0.000001
 ## Closer than this a weapon arm cannot take a sane pose toward the target.
 const MIN_ARM_AIM_DISTANCE := 1.5
 const ARM_DISTANCE_TOLERANCE := 0.0001
+## m short of a point-blank target a shot starts: clear of a body that moves before the shot's first tick.
+const CONTACT_GAP := 0.3
 
 
 ## Wish direction from the view (yaw/pitch, radians) and the three input axes in [-1, 1].
@@ -24,19 +25,22 @@ static func look(yaw: float, pitch: float, relative: Vector2, sensitivity: float
 		clampf(pitch - relative.y * sensitivity, -MAX_PITCH, MAX_PITCH))
 
 
-## Unit direction a weapon at `origin` points at `target`. Falls back to `view_forward`
-## (normalised) when the target is closer than MIN_ARM_AIM_DISTANCE or not in front of the view.
+## Whether a weapon at `origin` can take a sane pose toward `target`: far enough, and in front of the view.
+static func can_aim(origin: Vector3, target: Vector3, view_forward: Vector3) -> bool:
+	var to_target := target - origin
+	return to_target.length() >= MIN_ARM_AIM_DISTANCE - ARM_DISTANCE_TOLERANCE and to_target.dot(view_forward) > 0.0
+
+
+## Unit direction a weapon at `origin` points at `target`; `view_forward` (normalised) when it cannot aim there.
 static func arm_direction(origin: Vector3, target: Vector3, view_forward: Vector3) -> Vector3:
-	var to_target := target - origin
-	var forward := view_forward.normalized()
-	if to_target.length() < MIN_ARM_AIM_DISTANCE - ARM_DISTANCE_TOLERANCE or to_target.dot(forward) <= 0.0:
-		return forward
-	return to_target.normalized()
+	if can_aim(origin, target, view_forward):
+		return (target - origin).normalized()
+	return view_forward.normalized()
 
 
-## Unit direction from origin to target; `fallback` (normalised) when they coincide.
-static func aim_direction(origin: Vector3, target: Vector3, fallback: Vector3) -> Vector3:
-	var to_target := target - origin
-	if to_target.length_squared() < MIN_AIM_LENGTH_SQUARED:
-		return fallback.normalized()
-	return to_target.normalized()
+## Where a shot starts. The muzzle, unless the target is too close for it to aim there (it may already be
+## past the target): then CONTACT_GAP short of the target on the crosshair ray, which the view sees is clear.
+static func shot_origin(muzzle: Vector3, target: Vector3, view_origin: Vector3, view_forward: Vector3) -> Vector3:
+	if can_aim(muzzle, target, view_forward):
+		return muzzle
+	return target - view_forward.normalized() * minf(CONTACT_GAP, view_origin.distance_to(target))
