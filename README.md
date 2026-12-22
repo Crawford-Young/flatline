@@ -54,7 +54,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 
 | Camera | Value | Script |
 |---|---|---|
-| Place | 0.55 m to the right of the head, 2.6 m behind | `player.tscn` |
+| Place | 0.55 m to the right of the head, 2.6 m behind | `camera_rig` |
 | Follow lag | 0.09 s time constant, at most 0.7 m behind | `camera_follow` |
 | Field of view at rest / swimming / dashing | 75° / 79° / 87°, eased at 6 /s | `motion_feel` |
 | Camera roll when strafing | 2°, eased at 8 /s | `motion_feel` |

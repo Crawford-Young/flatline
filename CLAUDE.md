@@ -8,7 +8,7 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 
 - `scripts/logic/`: the rules, as node-free `RefCounted` scripts, tested in `tests/unit/`. Scenes and node scripts stay thin.
 - `scripts/main.gd` owns the run: waves, spawning, each bacterium's target, oxygen, and the end. Nothing pauses the tree at the end, so the ride probe keeps sampling.
-- `scripts/player.gd` and `scenes/player.tscn`: swimming, dashing, camera, aim and firing.
+- `scripts/player.gd` and `scenes/player.tscn`: swimming, dashing, aim and firing. The camera is `scripts/camera_rig.gd`, the drawn body `scripts/player_model.gd`.
 - `tools/probe/`: `ride_probe.tscn` plays `main.tscn` unchanged and records it from outside; `analyze-ride.mjs` reads the capture. The game does not know the probe exists.
 
 ## Rules the code relies on
