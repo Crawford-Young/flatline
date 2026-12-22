@@ -3,6 +3,8 @@
 [ext_resource type="Script" path="res://scripts/player.gd" id="1_player"]
 [ext_resource type="Script" path="res://scripts/muzzle_flash.gd" id="2_flash"]
 [ext_resource type="Script" path="res://scripts/hit_marker.gd" id="3_marker"]
+[ext_resource type="Script" path="res://scripts/camera_rig.gd" id="4_rig"]
+[ext_resource type="Script" path="res://scripts/player_model.gd" id="5_model"]
 
 [sub_resource type="CapsuleShape3D" id="Shape_body"]
 radius = 0.4
@@ -71,9 +73,6 @@ height = 0.36
 radial_segments = 12
 rings = 6
 
-[sub_resource type="SphereShape3D" id="Shape_arm"]
-radius = 0.25
-
 [node name="Player" type="CharacterBody3D"]
 collision_layer = 2
 collision_mask = 1
@@ -84,6 +83,9 @@ script = ExtResource("1_player")
 shape = SubResource("Shape_body")
 
 [node name="Body" type="Node3D" parent="."]
+physics_interpolation_mode = 2
+top_level = true
+script = ExtResource("5_model")
 
 [node name="Torso" type="MeshInstance3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.2, 0)
@@ -163,18 +165,11 @@ light_energy = 3.0
 omni_range = 4.0
 
 [node name="CameraPivot" type="Node3D" parent="."]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+physics_interpolation_mode = 2
+top_level = true
+script = ExtResource("4_rig")
 
-[node name="SpringArm3D" type="SpringArm3D" parent="CameraPivot"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.55, 0, 0)
-collision_mask = 1
-shape = SubResource("Shape_arm")
-spring_length = 2.6
-margin = 0.1
-
-[node name="CameraMount" type="Node3D" parent="CameraPivot/SpringArm3D"]
-
-[node name="Camera3D" type="Camera3D" parent="CameraPivot/SpringArm3D/CameraMount"]
+[node name="Camera3D" type="Camera3D" parent="CameraPivot"]
 current = true
 fov = 75.0
 near = 0.1

@@ -13,8 +13,9 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 
 ## Rules the code relies on
 
-- **Physics layers:** 1 world, 2 player, 3 enemy. The camera checks the world only; the crosshair ray and shots hit every layer.
+- **Physics layers:** 1 world, 2 player, 3 enemy. The camera's sweeps check the world only; the crosshair ray and shots hit every layer.
 - **Damage:** anything that can be hurt has `apply_damage(amount, direction := Vector3.ZERO)`. `Projectile` calls it without asking what it hit.
+- **Smooth motion above 60 fps** comes from the engine's physics interpolation. Nodes a script places every frame (`CameraPivot`, the player's `Body`, damage numbers) turn it off, or they lag a tick. Move the player with `Player.place()`, never by setting its position: that would smear across a tick. `physics_jitter_fix` stays 0.
 - **Aim:** a shot goes to the point under the crosshair on screen. The view kick, roll and field of view are looks only and never move the aim.
 - **Bacteria** pass through each other and the player. `main.gd` hands each one its target and the crowd's positions every physics tick.
 - **Arena collision** is the CSG's own triangle mesh. A ray exactly along a seam between two triangles can slip through it (#2). Keep the chamber sphere rotated off-axis, or its seams line up with the view from the spawn.

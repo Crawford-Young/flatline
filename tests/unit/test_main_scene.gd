@@ -520,7 +520,7 @@ func test_r_reloads_the_scene_after_the_end_only() -> void:
 # --- shooting -------------------------------------------------------------------------------
 
 func _spawn_camera() -> Camera3D:
-	return main.get_node("Player/CameraPivot/SpringArm3D/CameraMount/Camera3D")
+	return main.get_node("Player/CameraPivot/Camera3D")
 
 
 func test_shooting_a_bacterium_from_the_spawn_damages_it_and_shows_the_hit_marker() -> void:
@@ -533,7 +533,7 @@ func test_shooting_a_bacterium_from_the_spawn_damages_it_and_shows_the_hit_marke
 	main.get_node("Bacteria").add_child(target)  # not spawned by the loop, so it is never steered
 	await wait_physics_frames(2)
 	var aim_query := PhysicsRayQueryParameters3D.create(camera.global_position, target.global_position,
-		Player.AIM_MASK, [player.get_rid()])
+		CameraRig.AIM_MASK, [player.get_rid()])
 	assert_eq(main.get_world_3d().direct_space_state.intersect_ray(aim_query).get("collider"), target,
 		"nothing hides it from the spawn view")
 	# The camera sits off the pivot, so re-aim from where the look put it until it settles.
@@ -548,6 +548,43 @@ func test_shooting_a_bacterium_from_the_spawn_damages_it_and_shows_the_hit_marke
 	Input.action_release(&"fire")
 	assert_lt(target.health.current, Bacterium.MAX_HEALTH, "the shot hurt it")
 	assert_true(marker.visible, "the HUD confirmed the hit")
+
+
+func test_shots_fired_from_the_ceiling_while_looking_down_hit() -> void:
+	# Swim up until the ceiling stops the player, where the arm would reach through it, then shoot.
+	_hold_waves()
+	await wait_physics_frames(4)
+	var player := _player()
+	var rig: CameraRig = player.get_node("CameraPivot")
+	var hits: Array[Object] = []
+	main.child_entered_tree.connect(func(n: Node) -> void:
+		if n is Projectile:
+			(n as Projectile).damaged.connect(func(c: Object, _amount: float) -> void: hits.append(c)))
+	var up := PhysicsTestMotionParameters3D.new()
+	up.motion = Vector3.UP * 60.0
+	for pitch: float in [-0.3, -0.8]:
+		for step in 8:
+			var spawn := (main.get_node("LungArena/PlayerSpawn") as Marker3D).global_position
+			up.from = Transform3D(Basis.IDENTITY, spawn)
+			var stop := PhysicsTestMotionResult3D.new()
+			assert_true(PhysicsServer3D.body_test_motion(player.get_rid(), up, stop))
+			player.set_look(TAU * step / 8.0, pitch)
+			player.place(spawn + stop.get_travel())
+			var at := "yaw %d pitch %.1f" % [step * 45, pitch]
+			var wall := _world_ray(player.global_position, rig.view_origin())
+			assert_true(wall.is_empty(), "%s: the camera is on the player's side of the wall" % at)
+			var target: Bacterium = BACTERIUM.instantiate()
+			main.add_child(target)
+			target.set_physics_process(false)
+			target.global_position = rig.view_origin() + rig.view_forward() * 8.0
+			hits.clear()
+			Input.action_press(&"fire")
+			await wait_physics_frames(2)
+			Input.action_release(&"fire")
+			await wait_physics_frames(12)
+			assert_true(target in hits, "%s: the shot reaches what the crosshair is on" % at)
+			target.free()
+			await wait_physics_frames(2)
 
 
 func test_hud_shows_the_ammo_live() -> void:
