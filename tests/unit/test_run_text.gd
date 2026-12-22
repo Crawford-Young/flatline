@@ -47,6 +47,16 @@ func test_hud_lines() -> void:
 	assert_eq(RunText.time(75.25), "Time 1:15.2")
 
 
+func test_ammo_is_rounds_left_of_the_magazine() -> void:
+	assert_eq(RunText.ammo(13, 20, false), "13 / 20")
+	assert_eq(RunText.ammo(0, 20, false), "0 / 20")
+
+
+func test_ammo_names_a_running_reload_instead_of_the_rounds() -> void:
+	assert_eq(RunText.ammo(0, 20, true), "Reloading")
+	assert_eq(RunText.ammo(7, 20, true), "Reloading", "a manual reload with rounds left")
+
+
 func test_end_reason_in_plain_words() -> void:
 	assert_eq(RunText.end_reason(RunState.EndReason.PLAYER_DEAD), "You died")
 	assert_eq(RunText.end_reason(RunState.EndReason.HYPOXIA), "Oxygen ran out")
