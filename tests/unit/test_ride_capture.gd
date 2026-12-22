@@ -141,6 +141,11 @@ func test_sample_count_tracks_samples() -> void:
 	assert_eq(capture.to_dict().header.sample_count, 5)
 
 
+func test_captures_go_to_the_project_from_source_and_to_user_data_when_packaged() -> void:
+	assert_eq(RideCapture.capture_dir(false), "res://captures")
+	assert_eq(RideCapture.capture_dir(true), "user://captures")
+
+
 func test_free_path_never_reuses_a_taken_capture_name() -> void:
 	var dir := ProjectSettings.globalize_path("user://test_ride_capture_paths")
 	DirAccess.make_dir_recursive_absolute(dir)

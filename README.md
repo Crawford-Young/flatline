@@ -6,7 +6,7 @@ Built with Godot 4.7 (Forward+) and GDScript, tested with GUT.
 
 ## Run
 
-Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to override the binary path in the `Justfile`).
+Requires [just](https://github.com/casey/just) and Godot 4.7.1 (the `Justfile` uses the WinGet install on Windows and `godot` on PATH elsewhere; set `GODOT` to override).
 
 - `just run` — play the game (no probe)
 - `just ride` — play with the capture probe on; each ride writes `captures/ride_<stamp>.json` (gitignored)
@@ -17,6 +17,11 @@ Requires [just](https://github.com/casey/just) and Godot 4.7.1 (set `GODOT` to o
 - `just test-probe` — analyzer unit tests (node, no deps)
 - `just import` — headless asset import (run after adding assets)
 - `just launch` — headless 600-frame launch smoke (the CI gate)
+- `just export-windows` — Windows build into `build/windows/` (gitignored; needs the Godot 4.7.1 export templates)
+
+## Ride a build without the source
+
+Every CI run uploads a `flatline-windows` artifact (kept 90 days): unzip it, keep `Flatline.exe` and `Flatline.pck` together and run the `.exe`. It is unsigned, so Windows may warn before the first start. The build is a desktop one because a web export cannot use the Forward+ renderer. It always records: each ride writes `ride_<stamp>.json` to `%APPDATA%\Godot\app_userdata\Flatline\captures` when the game closes or restarts.
 
 ## Controls
 

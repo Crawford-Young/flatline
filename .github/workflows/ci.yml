@@ -66,7 +66,7 @@ jobs:
         run: just import
 
       - name: Unit tests (GUT)
-        # The gate is NOT the exit code. GUT 9.7.1 reports "could not find script"
+        # The gate is NOT the exit code. GUT 9.7.1 prints "Ignoring script"
         # for a test file that fails to PARSE, drops it, and still exits 0 — the
         # suite silently shrinks instead of failing. Every assertion below exists
         # because exit-code-only reads have shipped false greens in this domain.
@@ -75,9 +75,9 @@ jobs:
           just test 2>&1 | tee gut-output.txt
           echo "--- gate ---"
 
-          if grep -q "could not find script" gut-output.txt; then
+          if grep -Eiq "ignoring script|could not find script" gut-output.txt; then
             echo "::error::GUT dropped a test script (parse failure). Suite ran incomplete."
-            grep "could not find script" gut-output.txt
+            grep -Ei "ignoring script|could not find script" gut-output.txt
             exit 1
           fi
 
@@ -123,6 +123,90 @@ jobs:
             gut-output.txt
             launch.txt
           retention-days: 7
+
+  windows-build:
+    # Windows, not web: a web export can only use the Compatibility renderer, and the ride has to
+    # be judged on the Forward+ renderer the game targets. The build boots the ride probe
+    # (project.godot run/main_scene.ride), so every ride writes a capture.
+    name: Windows Build
+    runs-on: ubuntu-latest
+    env:
+      TEMPLATES: .local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+        with:
+          lfs: true
+
+      - name: Install just
+        uses: extractions/setup-just@v4
+
+      - name: Cache Godot binary and Windows export template
+        id: godot-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/godot
+            ~/${{ env.TEMPLATES }}
+          key: godot-${{ env.GODOT_VERSION }}-linux-windows-template
+
+      - name: Download Godot ${{ env.GODOT_VERSION }} and the Windows export template
+        if: steps.godot-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
+          NAME="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          mkdir -p ~/godot "$HOME/$TEMPLATES"
+          curl -fsSL -o /tmp/godot.zip "$BASE/$NAME.zip"
+          unzip -q /tmp/godot.zip -d ~/godot
+          mv ~/godot/"$NAME" ~/godot/godot
+          chmod +x ~/godot/godot
+          curl -fsSL -o /tmp/templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
+          unzip -qj /tmp/templates.tpz templates/version.txt \
+            'templates/windows_release_x86_64*.exe' -d "$HOME/$TEMPLATES"
+
+      - name: Import assets
+        run: |
+          set -euo pipefail
+          echo "GODOT=$HOME/godot/godot" >> "$GITHUB_ENV"
+          GODOT="$HOME/godot/godot" just import
+
+      - name: Export
+        # A green exit code can still ship dev files or drop a script, so the log and the packed
+        # file list are read too.
+        run: |
+          set -euo pipefail
+          just export-windows 2>&1 | tee export.txt
+          test -s build/windows/Flatline.exe
+          test -s build/windows/Flatline.pck
+          if grep -Eiq "ERROR:|WARNING:" export.txt; then
+            echo "::error::The export emitted errors or warnings."
+            exit 1
+          fi
+          if grep -aEq "addons/gut/gut|tests/unit/|node_modules/" build/windows/Flatline.pck; then
+            echo "::error::The package holds dev files."
+            exit 1
+          fi
+
+      - name: Boot the package (600 frames, zero errors)
+        # Runs the packed game itself; the .exe needs Windows, its .pck does not.
+        run: |
+          set -euo pipefail
+          cd build/windows
+          "$GODOT" --headless --main-pack Flatline.pck --quit-after 600 2>&1 | tee boot.txt
+          if grep -Eiq "ERROR:|WARNING:|Failed to load" boot.txt; then
+            echo "::error::The packaged game emitted errors or warnings."
+            exit 1
+          fi
+          grep -q "RIDE_PROBE: wrote" boot.txt
+          rm boot.txt
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v7
+        with:
+          name: flatline-windows
+          path: build/windows/
+          retention-days: 90
 
   commitlint:
     name: Commit Messages

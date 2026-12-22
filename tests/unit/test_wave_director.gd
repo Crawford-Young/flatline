@@ -121,6 +121,11 @@ func test_enemies_remaining_to_spawn() -> void:
 	assert_eq(wd.enemies_remaining_to_spawn(), 0)
 
 
+func test_nothing_remains_to_spawn_between_waves() -> void:
+	assert_eq(wd.state, WaveDirector.State.INTERMISSION)
+	assert_eq(wd.enemies_remaining_to_spawn(), 0, "before the first wave")
+
+
 func test_zero_spawn_interval_releases_the_wave_and_never_over_spawns() -> void:
 	wd.spawn_interval = 0.0
 	var first := wd.tick(2.0)

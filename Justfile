@@ -1,4 +1,6 @@
-godot := env_var_or_default("GODOT", "C:/Users/young/AppData/Local/Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.1-stable_win64_console.exe")
+# GODOT overrides; the default is the WinGet install on Windows, `godot` on PATH elsewhere
+winget_godot := replace(env("LOCALAPPDATA", ""), "\\", "/") / "Microsoft/WinGet/Packages/GodotEngine.GodotEngine_Microsoft.Winget.Source_8wekyb3d8bbwe/Godot_v4.7.1-stable_win64_console.exe"
+godot := env("GODOT", if os() == "windows" { winget_godot } else { "godot" })
 
 # run the game
 run:
@@ -35,3 +37,9 @@ import:
 # headless launch smoke — 600 frames, the gate CI runs
 launch:
     "{{godot}}" --headless --path . --quit-after 600
+
+# Windows build into build/windows/ (needs the 4.7.1 export templates); it boots the ride probe, so every ride is captured
+export-windows:
+    mkdir -p build/windows
+    touch build/.gdignore
+    "{{godot}}" --headless --path . --export-release "Windows" build/windows/Flatline.exe
