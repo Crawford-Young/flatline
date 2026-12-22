@@ -166,10 +166,33 @@ func test_tissue_has_no_collision_so_spawn_rays_and_the_camera_are_unchanged() -
 
 # --- waves ----------------------------------------------------------------------------------
 
+## Every point the loop spawns at: a wave of one per point, each bacterium killed where it appeared,
+## so the spawn cursor walks the whole ring. Leaves the wave settings as it found them.
+func _collect_spawn_points() -> Array[Vector3]:
+	var director: WaveDirector = main.wave_director
+	var base_count := director.base_count
+	var interval := director.spawn_interval
+	director.base_count = main.SPAWN_POINT_COUNT
+	director.spawn_interval = tick
+	_start_waves_now()
+	var points: Array[Vector3] = []
+	for i in main.SPAWN_POINT_COUNT * 2:
+		_hand_tick(1)
+		for b in _bacteria():
+			points.append(b.position)
+			b.apply_damage(Bacterium.MAX_HEALTH)
+	director.base_count = base_count
+	director.spawn_interval = interval
+	return points
+
+
 func test_spawn_points_are_open_space() -> void:
 	await wait_physics_frames(4)
-	var points: Array[Vector3] = main.spawn_points()
-	assert_gt(points.size(), 8)
+	var points := _collect_spawn_points()
+	assert_eq(points.size(), main.SPAWN_POINT_COUNT)
+	for i in points.size():
+		for j in range(i + 1, points.size()):
+			assert_gt(points[i].distance_to(points[j]), 1.0, "each spawn used its own point")
 	for p in points:
 		assert_true(_clear_of_world(p, BACTERIUM_RADIUS * 2.0), "spawn point %s is clear of geometry" % p)
 
@@ -180,13 +203,13 @@ func test_nothing_spawns_before_the_first_wave() -> void:
 
 
 func test_a_wave_spawns_bacteria_apart_and_away_from_the_player() -> void:
+	var points := _collect_spawn_points()
 	_start_waves_now()
 	var wave_size: int = main.wave_director.enemies_in_wave(1)
 	_hand_tick(ceili(main.wave_director.spawn_interval * (wave_size - 1) / tick) + 2)
 	var bacteria := _bacteria()
 	assert_eq(bacteria.size(), wave_size, "the whole first wave")
 	assert_eq(main.wave_number(), 1)
-	var points: Array[Vector3] = main.spawn_points()
 	for i in bacteria.size():
 		var b := bacteria[i]
 		var on_a_point := false
@@ -199,14 +222,14 @@ func test_a_wave_spawns_bacteria_apart_and_away_from_the_player() -> void:
 
 
 func test_a_spawn_waits_while_every_point_is_occupied() -> void:
+	main.wave_director.base_count = main.SPAWN_POINT_COUNT + 1
+	main.wave_director.spawn_interval = tick
 	_start_waves_now()
-	for p: Vector3 in main.spawn_points():
-		var blocker: Bacterium = BACTERIUM.instantiate()
-		blocker.position = p
-		main.get_node("Bacteria").add_child(blocker)
-		blocker.set_physics_process(false)
+	_hand_tick(main.SPAWN_POINT_COUNT * 2)  # bacteria are not ticked, so each stays on its point
+	assert_eq(_bacteria().size(), main.SPAWN_POINT_COUNT, "the last one waits: every point is taken")
+	_bacteria()[0].apply_damage(Bacterium.MAX_HEALTH)
 	_hand_tick(1)
-	assert_eq(_bacteria().size(), main.spawn_points().size(), "nothing spawned on top of the blockers")
+	assert_eq(_bacteria().size(), main.SPAWN_POINT_COUNT, "and spawns once a point frees")
 
 
 func test_a_kill_counts_and_tells_the_wave_director() -> void:
@@ -229,7 +252,6 @@ func test_a_far_bacterium_goes_for_the_nearest_living_tissue() -> void:
 	_hand_tick(1)
 	var b := _bacteria()[0]
 	_hand_tick(1)
-	assert_true(b.has_target())
 	assert_true(b.victim is Tissue, "outside aggro range it attacks tissue")
 	var nearest := INF
 	for t in _tissues():
@@ -248,7 +270,7 @@ func test_dead_tissue_is_never_a_target() -> void:
 	first.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
 	_hand_tick(1)
 	assert_ne(b.victim, first, "it moves on from a dead unit")
-	assert_true((b.victim as Tissue).is_alive())
+	assert_gt((b.victim as Tissue).health_fraction(), 0.0)
 
 
 func test_a_bacterium_in_aggro_range_goes_for_the_player() -> void:
@@ -332,12 +354,19 @@ func test_after_the_end_nothing_spawns_bites_or_moves() -> void:
 	_hand_tick(1)
 	var b := _bacteria()[0]
 	_hand_tick(1)
-	assert_true(b.has_target())
+	for i in 30:
+		b._physics_process(tick)
+	assert_gt(b.velocity.length(), 1.0, "chasing before the end")
+	_player().velocity = Vector3(3, 0, 0)
 	_player().apply_damage(Player.MAX_HEALTH)
-	assert_false(b.has_target(), "bacteria stop attacking")
+	assert_null(b.victim, "bacteria stop attacking")
+	assert_eq(_player().velocity, Vector3.ZERO)
 	_hand_tick(ceili(main.wave_director.spawn_interval * 3 / tick))
 	assert_eq(_bacteria().size(), 1, "spawning stopped")
-	assert_false(b.has_target(), "and stay stopped")
+	for i in 60:
+		b._physics_process(tick)
+	assert_null(b.victim, "and stay stopped")
+	assert_eq(b.velocity, Vector3.ZERO, "coasted to a halt, chasing nothing")
 	assert_false(_player().is_physics_processing(), "the player stops responding")
 	assert_false(_player().is_processing_unhandled_input(), "to the mouse too")
 	assert_false(main.get_tree().paused, "the tree keeps running for the ride probe")

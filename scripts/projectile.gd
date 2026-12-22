@@ -1,6 +1,7 @@
+class_name Projectile
 extends Node3D
 ## A shot. Flies straight, sweeping a ray each tick so it cannot tunnel through thin geometry;
-## on hit it hands its damage to the collider (if it has apply_damage), reports that as `damaged`, and frees itself.
+## on a hit it calls the collider's apply_damage(amount, direction), if it has one, emits `damaged`, and frees itself.
 
 signal damaged(collider: Object, amount: float)
 
@@ -43,9 +44,6 @@ func _physics_process(delta: float) -> void:
 		global_position = to
 		return
 	if hit.collider and hit.collider.has_method("apply_damage"):
-		if hit.collider is Bacterium:
-			hit.collider.apply_damage(damage, direction)  # knocked back along the flight
-		else:
-			hit.collider.apply_damage(damage)
+		hit.collider.apply_damage(damage, direction)
 		damaged.emit(hit.collider, damage)
 	queue_free()

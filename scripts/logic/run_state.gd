@@ -29,8 +29,3 @@ func end(reason: EndReason) -> bool:
 		return false
 	end_reason = reason
 	return true
-
-
-## Final score: survival time in seconds.
-func score() -> float:
-	return elapsed

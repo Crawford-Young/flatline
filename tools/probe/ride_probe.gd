@@ -10,7 +10,6 @@ extends Node
 
 const MAIN := preload("res://scenes/main.tscn")
 const MAIN_SCRIPT := preload("res://scripts/main.gd")
-const PROJECTILE_SCENE := "res://scenes/projectile.tscn"
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 const ScriptedRide := preload("res://tools/probe/scripted_ride.gd")
 const PACKAGED_FEATURE := "ride"  ## the custom feature of the exported build (export_presets.cfg)
@@ -146,8 +145,8 @@ func _on_run_ended(reason: RunState.EndReason, survival_time: float) -> void:
 
 ## Player shots land in main; each reports `damaged` when it hurts something.
 func _on_main_child(node: Node) -> void:
-	if node.scene_file_path == PROJECTILE_SCENE:
-		node.connect("damaged", _on_shot_damaged)
+	if node is Projectile:
+		(node as Projectile).damaged.connect(_on_shot_damaged)
 
 
 func _on_shot_damaged(collider: Object, amount: float) -> void:

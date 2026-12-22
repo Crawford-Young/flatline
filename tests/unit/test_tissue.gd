@@ -33,7 +33,6 @@ func test_ready_runs_clean_without_any_collision() -> void:
 
 
 func test_starts_alive_at_full_health() -> void:
-	assert_true(tissue.is_alive())
 	assert_almost_eq(tissue.health_fraction(), 1.0, 0.0001)
 
 
@@ -44,12 +43,17 @@ func test_damage_feeds_its_own_unit_only() -> void:
 	for i in field.unit_count():
 		if i != INDEX:
 			assert_eq(field.health_of(i).current, field.health_of(i).max_health, "unit %d untouched" % i)
-	assert_true(tissue.is_alive())
+	assert_gt(tissue.health_fraction(), 0.0)
+
+
+func test_takes_the_shared_damage_contract_with_a_direction() -> void:
+	tissue.apply_damage(10.0, Vector3.FORWARD)
+	assert_almost_eq(field.health_of(INDEX).current, field.health_of(INDEX).max_health - 10.0, 0.0001)
 
 
 func test_the_killing_blow_kills_its_unit_and_more_damage_is_harmless() -> void:
 	tissue.apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
-	assert_false(tissue.is_alive())
+	assert_eq(tissue.health_fraction(), 0.0)
 	assert_false(INDEX in field.living_indices())
 	assert_eq(field.living_indices().size(), field.unit_count() - 1)
 	tissue.apply_damage(10.0)
@@ -73,7 +77,7 @@ func test_damage_shows_before_death() -> void:
 	var before := _material(tissue).albedo_color
 	tissue.apply_damage(TissueField.DEFAULT_UNIT_HEALTH * 0.5)
 	assert_gt(_colour_gap(before, _material(tissue).albedo_color), 0.1, "a half-eaten unit looks hurt")
-	assert_true(tissue.is_alive())
+	assert_gt(tissue.health_fraction(), 0.0)
 
 
 func test_each_tissue_shows_its_own_state() -> void:

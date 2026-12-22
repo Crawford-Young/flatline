@@ -157,9 +157,16 @@ func _show_motion(delta: float) -> void:
 
 
 ## Emits died once, on the killing blow; what follows a death is up to whoever listens.
-func apply_damage(amount: float) -> void:
+func apply_damage(amount: float, _direction := Vector3.ZERO) -> void:
 	if health.damage(amount):
 		died.emit()
+
+
+## Ends its response for good: no more motion, shots or mouse look. The tree keeps running.
+func stop() -> void:
+	velocity = Vector3.ZERO
+	set_physics_process(false)
+	set_process_unhandled_input(false)
 
 
 ## Dashes along the wish direction, or the full view forward (yaw and pitch) when not swimming.
@@ -175,9 +182,9 @@ func _fire() -> void:
 	var view_forward := -_view.global_basis.z
 	var origin := SwimControls.shot_origin(_muzzle.global_position, aim_point, _view.global_position, view_forward)
 	var direction := SwimControls.arm_direction(origin, aim_point, view_forward)
-	var shot: Node3D = PROJECTILE.instantiate()
+	var shot: Projectile = PROJECTILE.instantiate()
 	shot.setup(origin, direction, weapon.projectile_speed, weapon.damage, get_rid())
-	shot.connect("damaged", _on_shot_damaged)  # a String: &"..." literals here name input actions only
+	shot.damaged.connect(_on_shot_damaged)
 	get_parent().add_child(shot)
 	_muzzle_flash.flash()
 	camera_kick.kick()

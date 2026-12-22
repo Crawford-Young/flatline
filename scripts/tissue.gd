@@ -34,15 +34,11 @@ func _ready() -> void:
 	_show()
 
 
-func apply_damage(amount: float) -> void:
+func apply_damage(amount: float, _direction := Vector3.ZERO) -> void:
 	if field == null:
 		return
 	field.damage(index, amount)
 	_show()
-
-
-func is_alive() -> bool:
-	return health_fraction() > 0.0
 
 
 ## Health left in its unit, 0..1 (0 when not bound to a field).

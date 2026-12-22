@@ -12,7 +12,6 @@ signal died(bacterium: Bacterium)
 ## Only a bite that lands; a whiff emits nothing.
 signal attacked(victim: Object, amount: float)
 
-const COLLISION_LAYER := 1 << 2  ## physics layer 3, "enemy"
 const GROUP := &"bacteria"  ## every live bacterium, read for crowd spacing
 
 const SPEED := 3.5  ## m/s cruise; the player's max swim speed is 7
@@ -89,10 +88,6 @@ func set_target(position: Vector3, new_victim: Object) -> void:
 func clear_target() -> void:
 	victim = null
 	_has_target = false
-
-
-func has_target() -> bool:
-	return _has_target
 
 
 ## A hit: `direction` (the shot's flight, optional) is the knockback; any damage that does not kill

@@ -3,7 +3,7 @@ extends RefCounted
 ## Telegraphed bite for a melee enemy. A ready attack with the victim in reach starts a wind-up; as
 ## the wind-up ends the bite lands only if the victim is still in reach, else it whiffs. A bite, a
 ## whiff or a cancelled wind-up (cancel(), e.g. on a hit) is followed by a recovery, after which it
-## may wind up again: in reach throughout, one bite per cycle() = wind_up + recovery.
+## may wind up again: in reach throughout, one bite per wind_up + recovery.
 
 enum Result { NONE, BITE, WHIFF }
 enum Phase { READY, WINDING_UP, RECOVERING }
@@ -31,21 +31,12 @@ func _init(bite_damage: float, wind_up_s: float, recovery_s: float, reach_m: flo
 	reach = reach_m
 
 
-## Seconds per bite while the victim stays in reach.
-func cycle() -> float:
-	return wind_up + recovery
-
-
 func in_reach(distance: float) -> bool:
 	return distance <= reach
 
 
 func is_winding_up() -> bool:
 	return _phase == Phase.WINDING_UP
-
-
-func is_recovering() -> bool:
-	return _phase == Phase.RECOVERING
 
 
 ## 0 at the wind-up's start (and whenever it is not winding up), rising to 1 as the jaws close.

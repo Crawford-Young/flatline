@@ -97,10 +97,6 @@ func elapsed_time() -> float:
 	return run_state.elapsed
 
 
-func spawn_points() -> Array[Vector3]:
-	return _spawn_points.duplicate()
-
-
 # --- the loop ---
 
 func _place_tissue(centre: Vector3) -> void:
@@ -120,8 +116,8 @@ func _place_tissue(centre: Vector3) -> void:
 ## Releases as many owed spawns as there are free points; the rest wait for bacteria to swim off.
 func _spawn_pending() -> void:
 	var occupied: Array[Vector3] = []
-	for other in get_tree().get_nodes_in_group(Bacterium.GROUP):
-		occupied.append((other as Node3D).global_position)
+	for bacterium in _bacteria:
+		occupied.append(bacterium.global_position)
 	while _pending_spawns > 0:
 		var i := SpawnPicker.pick(_spawn_points, _spawn_cursor, _player.global_position,
 			SPAWN_MIN_PLAYER_DISTANCE, occupied, SPAWN_SEPARATION)
@@ -157,9 +153,7 @@ func _end(reason: RunState.EndReason) -> void:
 	_pending_spawns = 0
 	for bacterium in _bacteria:
 		bacterium.clear_target()
-	_player.velocity = Vector3.ZERO
-	_player.set_physics_process(false)
-	_player.set_process_unhandled_input(false)
+	_player.stop()
 	_end_screen.show_end(reason, run_state.elapsed)
 	run_ended.emit(reason, run_state.elapsed)
 

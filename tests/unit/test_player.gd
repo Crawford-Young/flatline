@@ -2,6 +2,7 @@ extends GutTest
 ## Player node wiring: input -> wish direction -> SwimMotion velocity, camera rig, and crosshair-aimed fire.
 ## The player's own physics callback is disabled and ticked by hand so each step is exact.
 
+const ENEMY_LAYER := 1 << 2  ## physics layer 3, "enemy"
 const PLAYER := preload("res://scenes/player.tscn")
 const MOVE_ACTIONS: Array[StringName] = [
 	&"swim_forward", &"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down", &"fire", &"dash", &"reload"]
@@ -648,7 +649,7 @@ func test_a_bacterium_in_reach_bites_the_player() -> void:
 
 func test_camera_arm_and_shoulder_ray_ignore_enemies() -> void:
 	var arm: SpringArm3D = player.get_node("CameraPivot/SpringArm3D")
-	assert_eq(arm.collision_mask & Bacterium.COLLISION_LAYER, 0, "the arm's mask leaves out the enemy layer")
+	assert_eq(arm.collision_mask & ENEMY_LAYER, 0, "the arm's mask leaves out the enemy layer")
 	# One bacterium right on the camera line behind the shoulder, one just right of the pivot.
 	_still_bacterium(Vector3(0.55, 0.8, 1.5))
 	_still_bacterium(Vector3(0.6, 0.8, 0.0))
@@ -816,7 +817,7 @@ func test_shot_lands_under_the_rendered_crosshair_while_trailing_rolled_and_wide
 
 
 func test_crosshair_ray_lands_on_an_enemy() -> void:
-	assert_ne(Player.AIM_MASK & Bacterium.COLLISION_LAYER, 0)
+	assert_ne(Player.AIM_MASK & ENEMY_LAYER, 0)
 	await wait_physics_frames(3)
 	var mount: Node3D = player.get_node(MOUNT)
 	_still_bacterium(Vector3(mount.global_position.x, mount.global_position.y, -10.0))
@@ -878,3 +879,18 @@ func test_a_shot_snaps_the_arm_model_back_without_moving_the_muzzle_or_the_aim()
 	Input.action_release(&"fire")
 	await wait_seconds(1.0)
 	assert_eq(kickback.position.z, 0.0, "it settles back")
+
+
+func test_takes_the_shared_damage_contract_with_a_direction() -> void:
+	player.apply_damage(30.0, Vector3.FORWARD)
+	assert_eq(player.health.current, Player.MAX_HEALTH - 30.0)
+
+
+func test_stop_ends_its_motion_and_its_response_to_input() -> void:
+	player.set_physics_process(true)
+	player.set_process_unhandled_input(true)
+	player.velocity = Vector3(3, 0, 0)
+	player.stop()
+	assert_eq(player.velocity, Vector3.ZERO)
+	assert_false(player.is_physics_processing())
+	assert_false(player.is_processing_unhandled_input())

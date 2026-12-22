@@ -23,9 +23,3 @@ func damage(amount: float) -> bool:
 		return false
 	current = maxf(current - amount, 0.0)
 	return is_dead()
-
-
-func heal(amount: float) -> void:
-	if amount <= 0.0 or is_dead():
-		return
-	current = minf(current + amount, max_health)

@@ -7,6 +7,7 @@ const BACTERIUM := preload("res://scenes/bacterium.tscn")
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const DUMMY := preload("res://tests/unit/support/damage_dummy.gd")
 const EPS := 0.0001
+const ENEMY_LAYER := 1 << 2  ## physics layer 3, "enemy"
 const WIND_UP_TICKS := 27  ## 0.45 s at 60 Hz
 const CYCLE_TICKS := 81  ## 1.35 s at 60 Hz: wind-up plus recovery
 
@@ -75,8 +76,7 @@ func test_ready_runs_clean_as_a_floating_body_on_the_enemy_layer() -> void:
 	assert_true(bacterium is CharacterBody3D)
 	assert_eq(bacterium.motion_mode, CharacterBody3D.MOTION_MODE_FLOATING, "free-swimming: no floor, no gravity")
 	assert_eq(ProjectSettings.get_setting("layer_names/3d_physics/layer_3"), "enemy")
-	assert_eq(Bacterium.COLLISION_LAYER, 1 << 2, "physics layer 3")
-	assert_eq(bacterium.collision_layer, Bacterium.COLLISION_LAYER, "on the enemy layer only")
+	assert_eq(bacterium.collision_layer, ENEMY_LAYER, "on the enemy layer only")
 	assert_eq(bacterium.collision_mask, 1, "collides with the world only")
 	assert_true(bacterium.is_in_group(Bacterium.GROUP))
 	var shapes := bacterium.find_children("*", "CollisionShape3D", true, false)
@@ -175,7 +175,6 @@ func test_body_is_about_a_metre_and_reads_apart_from_walls_player_and_tissue() -
 
 
 func test_idle_without_a_target() -> void:
-	assert_false(bacterium.has_target())
 	_ticks(bacterium, 30)
 	assert_eq(bacterium.velocity, Vector3.ZERO, "no target, no drift and no gravity")
 
@@ -183,7 +182,6 @@ func test_idle_without_a_target() -> void:
 func test_swims_straight_at_a_far_target_gathering_speed_to_cruise_in_3d() -> void:
 	var goal := Vector3(0, 1200, -900)
 	bacterium.set_target(goal, _victim())
-	assert_true(bacterium.has_target())
 	_ticks(bacterium, 1)
 	assert_almost_eq(bacterium.velocity.length(), Bacterium.ACCELERATION * tick, 0.001, "no instant top speed")
 	_ticks(bacterium, ceili(Bacterium.SPEED / Bacterium.ACCELERATION / tick))
@@ -212,7 +210,6 @@ func test_a_new_target_replaces_the_old_and_clear_lets_it_coast_to_a_stop() -> v
 	_ticks(bacterium, 30)
 	assert_almost_eq(bacterium.velocity, Vector3(Bacterium.SPEED, 0, 0), Vector3.ONE * 0.001)
 	bacterium.clear_target()
-	assert_false(bacterium.has_target())
 	_ticks(bacterium, 1)
 	assert_almost_eq(bacterium.velocity.x, Bacterium.SPEED - Bacterium.ACCELERATION * tick, 0.001, "brakes, no snap")
 	_ticks(bacterium, 30)
@@ -271,7 +268,7 @@ func test_a_victim_that_leaves_reach_during_the_wind_up_is_missed() -> void:
 	_ticks_toward(bacterium, Vector3(0, 0, -1.0), victim, 10)
 	assert_true(bacterium.attack.is_winding_up())
 	_ticks_toward(bacterium, Vector3(0, 0, -1.0 - 4.2), victim, WIND_UP_TICKS - 9)  # one dash away
-	assert_true(bacterium.attack.is_recovering(), "the wind-up ended in a whiff")
+	assert_false(bacterium.attack.is_winding_up(), "the wind-up ended in a whiff")
 	assert_eq(victim.received.size(), 0)
 	assert_signal_emit_count(bacterium, "attacked", 0, "a whiff is not an attack")
 	_ticks_toward(bacterium, Vector3(0, 0, -1.0), victim, CYCLE_TICKS - 1)
@@ -357,7 +354,6 @@ func test_a_hit_cancels_the_wind_up_but_not_the_recovery() -> void:
 	assert_true(bacterium.attack.is_winding_up())
 	bacterium.apply_damage(10.0, Vector3.FORWARD)
 	assert_false(bacterium.attack.is_winding_up(), "the shot breaks the wind-up")
-	assert_true(bacterium.attack.is_recovering())
 	bacterium._process(0.0)
 	assert_eq(_body_material(bacterium).emission, Bacterium.FLASH_COLOR, "it flashes white, not the warning")
 	_ticks(bacterium, CYCLE_TICKS - 1)
@@ -436,7 +432,7 @@ func test_a_shot_damages_it() -> void:
 
 func test_chases_through_another_bacterium_in_its_way() -> void:
 	# Real physics: bacteria do not collide with each other, so one in the way cannot block a chase.
-	assert_eq(bacterium.collision_mask & Bacterium.COLLISION_LAYER, 0)
+	assert_eq(bacterium.collision_mask & ENEMY_LAYER, 0)
 	var blocker := _spawn(Vector3(0, 0, -2))
 	blocker.set_physics_process(false)
 	var victim := _victim()
