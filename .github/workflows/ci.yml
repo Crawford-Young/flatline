@@ -65,6 +65,9 @@ jobs:
         # .godot/ cache the test run reads.
         run: just import
 
+      - name: Ride analyzer tests
+        run: just test-probe
+
       - name: Unit tests (GUT)
         # The gate is NOT the exit code. GUT 9.7.1 prints "Ignoring script"
         # for a test file that fails to PARSE, drops it, and still exits 0 — the
