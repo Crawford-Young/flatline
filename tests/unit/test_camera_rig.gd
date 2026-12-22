@@ -13,6 +13,8 @@ const NEAR_CORNER := 0.22  ## m from the lens to a near-plane corner at the dash
 var player: Player
 var rig: CameraRig
 var camera: Camera3D
+var _drawn: TriangleMesh  ## the arena's visible surface; see _build_arena
+var _drawn_corners: PackedVector3Array  ## three per triangle of it
 
 
 func before_each() -> void:
@@ -38,7 +40,7 @@ func _swim(velocity: Vector3, n: int, delta := FRAME) -> Vector3:
 	return body
 
 
-func _wall(size: Vector3, at: Vector3) -> void:
+func _wall(size: Vector3, at: Vector3, turn := 0.0) -> void:
 	var wall := StaticBody3D.new()
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -46,6 +48,7 @@ func _wall(size: Vector3, at: Vector3) -> void:
 	shape.shape = box
 	wall.add_child(shape)
 	wall.position = at
+	wall.rotation.y = turn
 	add_child_autofree(wall)
 
 
@@ -120,6 +123,14 @@ func test_a_wall_on_the_right_pulls_the_shoulder_in() -> void:
 	assert_almost_eq(rig.view_origin().z, 2.6, EPS, "the arm along the wall keeps its length")
 
 
+func test_the_arm_runs_along_the_wall_that_stopped_the_shoulder_though_it_leans_in_a_little() -> void:
+	_wall(Vector3(0.2, 10, 10), Vector3(0.6, 0, 0), -0.003)  # 8 mm nearer at the camera than at the shoulder
+	await wait_physics_frames(2)
+	_frames(1)
+	assert_lt(rig.view_origin().x, 0.3, "the shoulder is stopped")
+	assert_almost_eq(rig.view_origin().z, 2.6, EPS)
+
+
 func test_a_wall_behind_shortens_the_arm() -> void:
 	_wall(Vector3(10, 10, 0.2), Vector3(0, 0, 1.6))  # face at z 1.5
 	await wait_physics_frames(2)
@@ -167,17 +178,10 @@ func test_a_corner_that_stops_every_leg_keeps_the_camera_inside() -> void:
 
 
 func test_the_camera_stays_in_open_water_against_every_kind_of_arena_wall() -> void:
-	var arena: Node3D = ARENA.instantiate()
-	add_child_autofree(arena)
-	await wait_physics_frames(4)
-	var space := arena.get_world_3d().direct_space_state
-	var drawn := (arena.get_node("Sac") as CSGCombiner3D).bake_static_mesh().generate_triangle_mesh()
+	await _build_arena()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = 9  # its poses include one that needs SPARE, and none of the rare ones where a sweep grazes an edge
-	var ball := PhysicsShapeQueryParameters3D.new()
-	ball.shape = SphereShape3D.new()
-	(ball.shape as SphereShape3D).radius = NEAR_CORNER
-	ball.collision_mask = CameraRig.WALL_MASK
+	rng.seed = 9
+	var space := player.get_world_3d().direct_space_state
 	var capsule := PhysicsShapeQueryParameters3D.new()
 	capsule.shape = (player.get_node("CollisionShape3D") as CollisionShape3D).shape
 	capsule.collision_mask = 1
@@ -186,31 +190,78 @@ func test_the_camera_stays_in_open_water_against_every_kind_of_arena_wall() -> v
 	while pressed < 400:
 		var at := _random_direction(rng) * rng.randf_range(0.0, 30.0)
 		capsule.transform.origin = at
-		if not _in_open_water(drawn, at) or not space.intersect_shape(capsule, 1).is_empty():
+		if not _in_open_water(at) or not space.intersect_shape(capsule, 1).is_empty():
 			continue
 		capsule.motion = _random_direction(rng) * 60.0
 		var body := at + capsule.motion * space.cast_motion(capsule)[0]
-		if not _in_open_water(drawn, body):
+		if not _in_open_water(body):
 			continue  # this cast slipped out through a seam of the drawn mesh
 		pressed += 1
 		rig.set_look(rng.randf_range(-PI, PI), rng.randf_range(-1.48, 1.48))
 		rig.follow.snap(body + HEAD + _random_direction(rng) * rng.randf_range(0.0, 0.7))
 		rig.advance(body, Vector3.ZERO, 0.0)
-		ball.transform.origin = rig.view_origin()
-		if not _in_open_water(drawn, rig.view_origin()) or not space.intersect_shape(ball, 1).is_empty():
+		if not _camera_is_clear():
 			bad.append("body %s eye %s" % [body, rig.view_origin()])
 	assert_eq(bad.size(), 0, "of %d poses: %s" % [pressed, bad.slice(0, 3)])
+
+
+## Random poses almost never find these: here one long cast grazes a wall, misses it and ends in rock.
+func test_the_camera_stays_in_open_water_where_a_long_cast_misses_the_wall() -> void:
+	await _build_arena()
+	for pose: Array in [
+			[Vector3(8.427361, -12.17932, -6.786869), 2.32543683, 1.09650707],
+			[Vector3(7.850192, -15.18597, -7.549076), 1.06962395, -1.23657906],
+			[Vector3(7.094109, 26.60513, -2.127685), 0.89933944, -1.18024659]]:
+		var bad := 0
+		for turn in range(-20, 21):
+			rig.set_look(pose[1] + turn * Player.MOUSE_SENSITIVITY, pose[2])
+			rig.snap(pose[0])
+			rig.advance(pose[0], Vector3.ZERO, 0.0)
+			bad += int(not _camera_is_clear())
+		assert_eq(bad, 0, "looks of 41 with the camera in the wall, body at %s" % pose[0])
+
+
+func test_the_open_water_check_can_tell_rock_from_water() -> void:
+	await _build_arena()
+	assert_true(_in_open_water(Vector3.ZERO), "the middle of the chamber")
+	for direction: Vector3 in [Vector3.UP, Vector3(0.6, 0.0, 0.8), Vector3(-0.48, -0.6, 0.64)]:
+		var hit := _drawn.intersect_ray(Vector3.ZERO, direction)
+		for depth: float in [0.05, 1.0]:
+			assert_true(_in_open_water(hit.position - direction * depth), "%s, %s m before the wall" % [direction, depth])
+			assert_false(_in_open_water(hit.position + direction * depth), "%s, %s m into the wall" % [direction, depth])
+
+
+func _build_arena() -> void:
+	var arena: Node3D = ARENA.instantiate()
+	add_child_autofree(arena)
+	await wait_physics_frames(4)
+	var mesh := (arena.get_node("Sac") as CSGCombiner3D).bake_static_mesh()
+	_drawn = mesh.generate_triangle_mesh()
+	_drawn_corners = mesh.get_faces()
 
 
 func _random_direction(rng: RandomNumberGenerator) -> Vector3:
 	return Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
 
 
-## The drawn surface faces open water, so the nearest one seen from there faces the viewer.
-func _in_open_water(drawn: TriangleMesh, at: Vector3) -> bool:
+func _camera_is_clear() -> bool:
+	var ball := PhysicsShapeQueryParameters3D.new()
+	ball.shape = SphereShape3D.new()
+	(ball.shape as SphereShape3D).radius = NEAR_CORNER
+	ball.collision_mask = CameraRig.WALL_MASK
+	ball.transform.origin = rig.view_origin()
+	return _in_open_water(rig.view_origin()) and player.get_world_3d().direct_space_state.intersect_shape(ball, 1).is_empty()
+
+
+## The drawn surface faces open water, so the nearest one seen from there faces the viewer. The hit's own
+## normal always does: read the triangle's.
+func _in_open_water(at: Vector3) -> bool:
 	var ray := Vector3(0.36, 0.48, 0.8)
-	var hit := drawn.intersect_ray(at, ray)
-	return not hit.is_empty() and (hit.normal as Vector3).dot(ray) < 0.0
+	var hit := _drawn.intersect_ray(at, ray)
+	if hit.is_empty():
+		return false
+	var i: int = hit.face_index * 3
+	return Plane(_drawn_corners[i], _drawn_corners[i + 1], _drawn_corners[i + 2]).normal.dot(ray) < 0.0
 
 
 func test_enemies_do_not_move_the_camera() -> void:

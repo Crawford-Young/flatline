@@ -78,6 +78,14 @@ func _world_ray(from: Vector3, to: Vector3) -> Dictionary:
 	return main.get_world_3d().direct_space_state.intersect_ray(query)
 
 
+func test_the_run_starts_with_the_camera_already_on_the_player() -> void:
+	var run := MAIN.instantiate()
+	(run.get_node("LungArena/PlayerSpawn") as Marker3D).position = Vector3(3, 0, 0)  # not where the scene has the player
+	add_child_autofree(run)
+	var rig: CameraRig = run.get_node("Player/CameraPivot")
+	assert_almost_eq(rig.global_position, Vector3(3, 0, 0) + CameraRig.HEAD, Vector3.ONE * 0.001, "no trail")
+
+
 func test_main_is_the_project_main_scene() -> void:
 	assert_eq(ProjectSettings.get_setting("application/run/main_scene"), "res://scenes/main.tscn")
 

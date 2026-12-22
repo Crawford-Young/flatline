@@ -72,6 +72,12 @@ func _colour_gap(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
+func test_the_parts_a_script_poses_every_frame_are_not_smoothed_again() -> void:
+	assert_true(bacterium.is_physics_interpolated(), "its motion is")
+	for part: String in ["Visual/Cell", "HealthBar"]:
+		assert_false(bacterium.get_node(part).is_physics_interpolated(), part)
+
+
 func test_ready_runs_clean_as_a_floating_body_on_the_enemy_layer() -> void:
 	assert_true(bacterium is CharacterBody3D)
 	assert_eq(bacterium.motion_mode, CharacterBody3D.MOTION_MODE_FLOATING, "free-swimming: no floor, no gravity")

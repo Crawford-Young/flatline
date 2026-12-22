@@ -774,3 +774,20 @@ func test_everything_moves_on_every_rendered_frame_between_physics_ticks() -> vo
 	Engine.physics_ticks_per_second = normal_rate
 	assert_gt(frames, 12, "several frames per tick")
 	assert_eq(frozen, [0, 0, 0], "frames without motion: camera, player, bacterium")
+
+
+func test_place_does_not_smear_the_move_across_a_tick() -> void:
+	player.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_INHERIT
+	player.set_process(true)
+	var normal_rate := Engine.physics_ticks_per_second
+	Engine.physics_ticks_per_second = 10  # many frames per tick
+	for i in 3:
+		await get_tree().physics_frame
+	player.place(Vector3(50, 3, 0))
+	var elsewhere := 0
+	var from_tick := Engine.get_physics_frames()
+	while Engine.get_physics_frames() < from_tick + 2:
+		await get_tree().process_frame
+		elsewhere += int(not (player.get_node("Body") as Node3D).global_position.is_equal_approx(Vector3(50, 3, 0)))
+	Engine.physics_ticks_per_second = normal_rate
+	assert_eq(elsewhere, 0, "frames drawn anywhere else")
