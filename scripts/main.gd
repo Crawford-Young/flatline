@@ -115,9 +115,9 @@ func _place_tissue(centre: Vector3) -> void:
 
 ## Releases as many owed spawns as there are free points; the rest wait for bacteria to swim off.
 func _spawn_pending() -> void:
-	var occupied: Array[Vector3] = []
-	for bacterium in _bacteria:
-		occupied.append(bacterium.global_position)
+	if _pending_spawns == 0:
+		return
+	var occupied := _bacteria_positions()
 	while _pending_spawns > 0:
 		var i := SpawnPicker.pick(_spawn_points, _spawn_cursor, _player.global_position,
 			SPAWN_MIN_PLAYER_DISTANCE, occupied, SPAWN_SEPARATION)
@@ -139,12 +139,20 @@ func _steer_bacteria() -> void:
 	for i in living:
 		bite_points.append(_tissues[i].bite_point())
 	var player_position := _player.global_position
+	var crowd := _bacteria_positions()
 	for bacterium in _bacteria:
 		var pick := EnemyTargeting.pick(bacterium.global_position, player_position, AGGRO_RADIUS, bite_points)
 		if pick == EnemyTargeting.PLAYER:
-			bacterium.set_target(player_position, _player)
+			bacterium.set_target(player_position, _player, crowd)
 		else:
-			bacterium.set_target(bite_points[pick], _tissues[living[pick]])
+			bacterium.set_target(bite_points[pick], _tissues[living[pick]], crowd)
+
+
+func _bacteria_positions() -> Array[Vector3]:
+	var positions: Array[Vector3] = []
+	for bacterium in _bacteria:
+		positions.append(bacterium.global_position)
+	return positions
 
 
 func _end(reason: RunState.EndReason) -> void:

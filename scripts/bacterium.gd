@@ -12,8 +12,6 @@ signal died(bacterium: Bacterium)
 ## Only a bite that lands; a whiff emits nothing.
 signal attacked(victim: Object, amount: float)
 
-const GROUP := &"bacteria"  ## every live bacterium, read for crowd spacing
-
 const SPEED := 3.5  ## m/s cruise; the player's max swim speed is 7
 ## m/s^2 toward the steering velocity: 3.5 / 9 = 0.39 s from rest to cruise (24 ticks at 60 Hz),
 ## a cruise stop in the same, and a right-angle turn at cruise in 3.5 * sqrt(2) / 9 = 0.55 s.
@@ -55,6 +53,7 @@ var steering := ChaseSteering.new(SPEED, HOLD_DISTANCE, ARRIVE_BAND, SPACING, SE
 var motion := EnemyMotion.new(ACCELERATION, KNOCKBACK_SPEED, STAGGER_TIME)
 var target_position := Vector3.ZERO
 var victim: Object = null
+var crowd: Array[Vector3] = []  ## where every live bacterium is, itself included
 
 var _has_target := false
 var _reaction := FadeTimer.new(REACTION_TIME)
@@ -68,7 +67,6 @@ var _body_color: Color
 
 
 func _ready() -> void:
-	add_to_group(GROUP)
 	# Own copy so one bacterium's flash does not light every instance sharing the scene's material.
 	_material = _body.get_active_material(0).duplicate()
 	_body.material_override = _material
@@ -77,10 +75,12 @@ func _ready() -> void:
 
 
 ## Swim toward `position` and bite `new_victim` (anything with apply_damage, or null for none) once
-## in reach. Call it again whenever the target moves; for the player that is every physics tick.
-func set_target(position: Vector3, new_victim: Object) -> void:
+## in reach, keeping its spacing from `new_crowd` (its own position in it does not push). The owner
+## calls it every physics tick, so the crowd is read once per tick for all of them.
+func set_target(position: Vector3, new_victim: Object, new_crowd: Array[Vector3] = []) -> void:
 	target_position = position
 	victim = new_victim
+	crowd = new_crowd
 	_has_target = true
 
 
@@ -120,7 +120,7 @@ func _physics_process(delta: float) -> void:
 		return
 	var steer := Vector3.ZERO
 	if _has_target:
-		steer = steering.velocity(global_position, target_position, _neighbour_positions())
+		steer = steering.velocity(global_position, target_position, crowd)
 	velocity = motion.step(velocity, steer, delta)
 	move_and_slide()  # a wall stops the slide, knockback included: the slid velocity carries on
 	if not motion.is_staggered() and velocity.dot(steer) >= 0.0:
@@ -132,14 +132,6 @@ func _physics_process(delta: float) -> void:
 		var bitten := victim  # the bite can end the run, which clears the target before the signal
 		bitten.apply_damage(attack.damage)
 		attacked.emit(bitten, attack.damage)
-
-
-func _neighbour_positions() -> Array[Vector3]:
-	var positions: Array[Vector3] = []
-	for other in get_tree().get_nodes_in_group(GROUP):
-		if other != self:
-			positions.append((other as Node3D).global_position)
-	return positions
 
 
 ## Points the rod (its local -Z) along the swim direction.
