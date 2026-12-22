@@ -271,12 +271,10 @@ func test_bacteria_after_the_same_target_push_each_other_apart() -> void:
 	pair[1].global_position = pair[0].global_position + Vector3(0.4, 0, 0)
 	_hand_tick(1)
 	assert_eq(pair[0].target_position, pair[1].target_position, "both go for the same bite point")
-	var before := pair[1].global_position.x - pair[0].global_position.x
-	for i in 30:
-		_hand_tick(1)
-		for b in pair:
-			b._physics_process(tick)
-	assert_gt(pair[0].global_position.distance_to(pair[1].global_position), before + 0.1, "main tells each where the other is")
+	for b in pair:
+		b._physics_process(tick)
+	# Speeds, not distances: how far a hand-ticked body moves depends on the machine's frame time.
+	assert_gt(pair[1].velocity.x - pair[0].velocity.x, 0.05, "main tells each where the other is")
 
 
 func test_dead_tissue_is_never_a_target() -> void:
