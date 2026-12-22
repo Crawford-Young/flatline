@@ -130,8 +130,6 @@ jobs:
     # (project.godot run/main_scene.ride), so every ride writes a capture.
     name: Windows Build
     runs-on: ubuntu-latest
-    env:
-      TEMPLATES: .local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -147,7 +145,7 @@ jobs:
         with:
           path: |
             ~/godot
-            ~/${{ env.TEMPLATES }}
+            ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
           key: godot-${{ env.GODOT_VERSION }}-linux-windows-template
 
       - name: Download Godot ${{ env.GODOT_VERSION }} and the Windows export template
@@ -156,14 +154,15 @@ jobs:
           set -euo pipefail
           BASE="https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable"
           NAME="Godot_v${GODOT_VERSION}-stable_linux.x86_64"
-          mkdir -p ~/godot "$HOME/$TEMPLATES"
+          TEMPLATES="$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p ~/godot "$TEMPLATES"
           curl -fsSL -o /tmp/godot.zip "$BASE/$NAME.zip"
           unzip -q /tmp/godot.zip -d ~/godot
           mv ~/godot/"$NAME" ~/godot/godot
           chmod +x ~/godot/godot
           curl -fsSL -o /tmp/templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           unzip -qj /tmp/templates.tpz templates/version.txt \
-            'templates/windows_release_x86_64*.exe' -d "$HOME/$TEMPLATES"
+            'templates/windows_release_x86_64*.exe' -d "$TEMPLATES"
 
       - name: Import assets
         run: |

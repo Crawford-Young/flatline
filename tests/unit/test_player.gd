@@ -234,6 +234,34 @@ func test_shot_aims_at_the_point_under_the_crosshair() -> void:
 	assert_gt(direction.y, 0.01, "not along the body's facing")
 
 
+func test_a_bacterium_in_biting_contact_is_hit_when_the_crosshair_is_on_it() -> void:
+	# At its hold distance a bacterium sits nearer than the muzzle tip, so a shot leaving the muzzle would
+	# start behind it. Both points of the crosshair ray at that distance from the cell are tried.
+	for look: Vector2 in [Vector2.ZERO, Vector2(2.0, 0.6), Vector2(-1.0, -0.6), Vector2(3.0, 1.2), Vector2(0.5, -1.2)]:
+		for side: float in [-1.0, 1.0]:
+			player.set_look(look.x, look.y)
+			await wait_physics_frames(2)
+			_ticks(1)
+			var mount: Node3D = player.get_node(MOUNT)
+			var from := mount.global_position
+			var forward := -mount.global_basis.z
+			var nearest := from + forward * (player.global_position - from).dot(forward)
+			var gap := nearest.distance_to(player.global_position)
+			assert_lt(gap, Bacterium.HOLD_DISTANCE, "the crosshair ray passes within biting contact")
+			var target: Bacterium = BACTERIUM.instantiate()
+			target.position = nearest + forward * side * sqrt(Bacterium.HOLD_DISTANCE ** 2 - gap ** 2)
+			add_child(target)
+			target.set_physics_process(false)
+			await wait_physics_frames(2)
+			Input.action_press(&"fire")
+			_ticks(1)
+			Input.action_release(&"fire")
+			await wait_physics_frames(4)
+			assert_eq(target.health.current, Bacterium.MAX_HEALTH - player.weapon.damage, "look %s, side %d" % [look, side])
+			target.free()
+			_ticks(30)  # the fire interval
+
+
 func _wall_ahead(script: Script = null) -> StaticBody3D:
 	var wall := StaticBody3D.new()
 	if script:

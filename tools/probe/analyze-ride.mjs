@@ -94,10 +94,10 @@ export function analyze(capture) {
   const distances = dashStats.map((d) => d.distance);
 
   const spans = speeds.slice(1).filter((_, i) => !dashSpan[i + 1]);
-  const maxSpeed = spans.length ? Math.max(...spans) : 0;
+  const maxSpeed = spans.reduce((a, b) => Math.max(a, b), 0);
   const allSpans = speeds.slice(1);
   const meanSpeed = allSpans.length ? allSpans.reduce((a, b) => a + b, 0) / allSpans.length : 0;
-  const maxLoggedSpeed = n ? Math.max(...samples.map((s) => len(s.vel))) : 0;
+  const maxLoggedSpeed = samples.reduce((a, s) => Math.max(a, len(s.vel)), 0);
   const target = SPEED_FRACTION * header.swim.max_speed;
 
   const accelTimes = [];
