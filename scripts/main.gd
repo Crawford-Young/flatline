@@ -47,7 +47,7 @@ var reload_scene: Callable
 
 
 func _ready() -> void:
-	_player.global_position = _spawn.global_position
+	_player.place(_spawn.global_position)
 	_player.died.connect(_on_player_died)
 	var centre := _chamber.global_position
 	_place_tissue(centre)
