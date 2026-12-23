@@ -474,6 +474,18 @@ func test_stays_inside_world_geometry() -> void:
 	assert_eq(victim.received.size(), 0, "never reached the far side")
 
 
+func test_swims_round_an_obstacle_dead_ahead() -> void:
+	# Head-on to a flat face it would otherwise press against it for good.
+	var post := _wall(Vector3(0, 0, -2.5))
+	((post.get_child(0) as CollisionShape3D).shape as BoxShape3D).size = Vector3(2, 10, 1)
+	var victim := _victim()
+	await wait_physics_frames(2)
+	bacterium.set_physics_process(true)
+	bacterium.set_target(Vector3(0, 0, -6), victim)
+	await wait_until(func() -> bool: return victim.received.size() > 0, 10.0)
+	assert_eq(victim.received.size(), 1, "it got round and bit")
+
+
 func test_a_knockback_never_drives_it_through_a_wall() -> void:
 	_wall(Vector3(0, 0, -3))  # face at z -2.5; its 0.5 m sphere rests with its centre at -2.0
 	bacterium.position = Vector3(0, 0, -1.6)

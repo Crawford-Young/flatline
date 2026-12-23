@@ -104,3 +104,51 @@ func test_held_in_a_crowd_it_drifts_apart_only() -> void:
 	var beside: Array[Vector3] = [Vector3(0.6, 0, -1.0)]
 	var v := steering.velocity(Vector3(0, 0, -1.0), Vector3.ZERO, beside)
 	assert_almost_eq(v, Vector3(-1.25, 0, 0), Vector3.ONE * EPS, "inside the hold: only the push, at weight * speed * strength")
+
+
+# --- round a wall in the way ----------------------------------------------------------------
+
+const WALL := Vector3(0, 0, 1)  ## outward normal of a wall that stops a swim along -z
+
+
+func test_head_on_to_a_wall_it_goes_along_it_at_full_steering_speed_the_way_it_already_drifts() -> void:
+	var v := steering.round_wall(Vector3(0, 0, -5), Vector3(0.1, 0, -3), WALL)
+	assert_almost_eq(v, Vector3(5, 0, 0), Vector3.ONE * EPS)
+
+
+func test_it_keeps_that_way_even_when_the_target_pulls_it_back() -> void:
+	var v := steering.round_wall(Vector3(-1, 0, -4), Vector3(2, 0, 0), WALL)
+	assert_almost_eq(v, Vector3(sqrt(17.0), 0, 0), Vector3.ONE * EPS, "or it would hang where the two cancel")
+
+
+func test_dead_still_against_a_wall_it_still_picks_a_way() -> void:
+	for normal: Vector3 in [Vector3.BACK, Vector3.UP, Vector3.RIGHT, Vector3.ONE.normalized()]:
+		var v := steering.round_wall(-normal * 5.0, Vector3.ZERO, normal)
+		assert_almost_eq(v.length(), 5.0, EPS, "wall facing %s" % normal)
+		assert_almost_eq(v.dot(normal), 0.0, EPS, "wall facing %s" % normal)
+
+
+func test_a_slanted_approach_picks_the_way_it_slants() -> void:
+	var v := steering.round_wall(Vector3(-3, 0, -4), Vector3.ZERO, WALL)
+	assert_almost_eq(v, Vector3(-5, 0, 0), Vector3.ONE * EPS)
+
+
+func test_it_goes_round_level_and_never_up_or_down() -> void:
+	# The pillars stand upright: one that climbs instead comes back down once the target is far below it.
+	var drifting := steering.round_wall(Vector3(0, 0, -5), Vector3(0.5, 3, 0), WALL)
+	assert_almost_eq(drifting, Vector3(5, 0, 0), Vector3.ONE * EPS, "the level part of its drift")
+	for drift: Vector3 in [Vector3.ZERO, Vector3(0, 3, 0)]:
+		var v := steering.round_wall(Vector3(0, 3, -4), drift, WALL)
+		assert_almost_eq(absf(v.x), 5.0, EPS, "drift %s" % drift)
+
+
+func test_along_a_leaning_wall_it_still_stays_on_the_wall() -> void:
+	var leaning := Vector3(1, 1, 1).normalized()
+	var v := steering.round_wall(-leaning * 5.0, Vector3(2, 0, -0.5), leaning)
+	assert_almost_eq(v.dot(leaning), 0.0, EPS)
+	assert_almost_eq(v.length(), 5.0, EPS)
+
+
+func test_a_wall_beside_or_behind_leaves_the_steering_alone() -> void:
+	for steer: Vector3 in [Vector3(4, 0, -3), Vector3(5, 0, 0), Vector3(0, 0, 5), Vector3.ZERO]:
+		assert_eq(steering.round_wall(steer, Vector3(-1, 0, 0), WALL), steer)
