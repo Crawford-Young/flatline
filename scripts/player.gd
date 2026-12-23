@@ -149,5 +149,6 @@ func _pose(at: Vector3, delta: float) -> void:
 	_rig.advance(at, velocity, delta)
 	aim_point = _rig.crosshair_point()
 	# The dash clock stops with the physics, so an end in mid-dash is told by the standstill.
-	_model.knight.blend.tick(velocity * _rig.global_basis, dash.is_active() and velocity != Vector3.ZERO, delta)
+	# vector * basis: into the body's space, which turns with the yaw only.
+	_model.knight.blend.tick(velocity * Basis(Vector3.UP, yaw), dash.is_active() and velocity != Vector3.ZERO, delta)
 	_model.pose(at, yaw, _rig.feel.bank, aim_point, _rig.view_forward(), delta)

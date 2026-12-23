@@ -110,4 +110,4 @@ It writes `assets/player/leukocyte_knight.glb`; the import unpacks the textures 
 
 ## Credits
 
-The Leukocyte Knight is original work made for this repo. It uses no outside models, textures or motion data.
+The Leukocyte Knight is original work made for this repo. The model follows a concept sheet drawn with Gemini. It uses no outside models, textures or motion data.

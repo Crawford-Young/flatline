@@ -89,6 +89,10 @@ func _natural_joint() -> Vector3:
 	return skeleton.global_transform * _bone("clavicle.R") * skeleton.get_bone_rest(skeleton.find_bone("upper_arm.R")).origin
 
 
+func _weight(clip: StringName) -> float:
+	return (player.get_node(KNIGHT) as Knight).blend.weights()[SwimBlend.CLIPS.find(clip)]
+
+
 ## Degrees a bone is tipped up from its rest, about the body's x axis.
 func _tipped_up(bone_name: String) -> float:
 	var turn := _bone(bone_name).basis * _rest(bone_name).basis.inverse()
@@ -147,18 +151,22 @@ func test_the_blaster_ends_at_the_muzzle_in_a_dash_and_after_the_end() -> void:
 		assert_lt(_tip().distance_to(muzzle.global_position), CM, "frame %d after the end" % i)
 
 
-func test_a_shot_kicks_the_blaster_back_with_the_kickback() -> void:
+func test_a_shot_kicks_the_blaster_back_with_the_flash() -> void:
 	player.set_look(0.4, deg_to_rad(20.0))
 	_ticks(20)
 	Input.action_press(&"fire")
 	_ticks(1)
 	Input.action_release(&"fire")
-	var kickback: Node3D = player.get_node("Body/WeaponArm/Kickback")
+	var flash: Node3D = player.get_node("Body/WeaponArm/Muzzle/MuzzleFlash")
+	var kick := flash.global_position.distance_to(muzzle.global_position)
+	assert_gt(kick, 0.05, "kicked")
+	var joint := skeleton.global_transform * _bone("upper_arm.R")
+	var elbow := skeleton.global_transform * _bone("forearm.R").origin
+	assert_between(joint.origin.distance_to(arm.global_position), kick * 0.1, kick * 0.5, "the shoulder gives a little")
+	var along := joint.basis * skeleton.get_bone_rest(skeleton.find_bone("forearm.R")).origin
+	assert_lt(rad_to_deg(along.angle_to(elbow - joint.origin)), 1.0, "and the upper arm still points at the elbow")
 	for i in 20:
-		var wanted := muzzle.global_position + kickback.global_position - arm.global_position
-		if i == 0:
-			assert_gt(wanted.distance_to(muzzle.global_position), 0.05, "kicked")
-		assert_lt(_tip().distance_to(wanted), CM, "tick %d" % i)
+		assert_lt(_tip().distance_to(flash.global_position), CM, "tick %d" % i)
 		assert_lt(_natural_joint().distance_to(arm.global_position), 0.001, "the arm kicks, the chest holds, tick %d" % i)
 		_ticks(1)
 
@@ -193,8 +201,8 @@ func test_head_and_chest_take_part_of_the_pitch() -> void:
 		_ticks(1)
 		var head_turn := (_tipped_up("head") - head) / pitch
 		var chest_turn := (_tipped_up("chest") - chest) / pitch
-		assert_between(chest_turn, 0.05, 0.35, "the chest a little, pitch %s" % pitch)
-		assert_between(head_turn, chest_turn + 0.1, 0.8, "the head more, pitch %s" % pitch)
+		assert_almost_eq(chest_turn, 0.25, 0.02, "the chest a little, pitch %s" % pitch)
+		assert_almost_eq(head_turn, 0.6, 0.02, "the head more, pitch %s" % pitch)
 
 
 func test_a_frame_of_no_time_does_not_add_to_the_pose() -> void:
@@ -249,15 +257,57 @@ func test_the_legs_kick_as_fast_as_the_blend_says() -> void:
 	assert_lt(_bone("foot.L").origin.distance_to(start), 0.03, "a whole kick on, it is back")
 
 
-func test_view_space_decides_the_clip() -> void:
-	player.set_look(PI / 2.0, 0.0)  # looking along -x
-	Input.action_press(&"swim_forward")
-	_ticks(120)
-	var knight: Knight = player.get_node(KNIGHT)
-	assert_almost_eq(knight.blend.weights()[SwimBlend.CLIPS.find(&"swim_forward")], 1.0, 0.001)
+## The body turns with the yaw but stays upright, so the legs go by where it moves, not by the view.
+func test_the_clip_goes_by_the_way_the_body_faces_not_by_the_pitch() -> void:
+	for look: Array in [
+			[0.0, &"swim_forward", &"swim_forward"], [0.0, &"swim_right", &"swim_right"],
+			[80.0, &"swim_forward", &"swim_up"], [80.0, &"swim_back", &"swim_down"], [80.0, &"swim_up", &"swim_up"],
+			[-80.0, &"swim_forward", &"swim_down"], [-80.0, &"swim_back", &"swim_up"], [-80.0, &"swim_up", &"swim_up"]]:
+		player.set_look(PI / 2.0, deg_to_rad(look[0]))
+		Input.action_press(look[1])
+		_ticks(120)
+		assert_gt(_weight(look[2]), 0.95, "pitch %s, %s plays %s" % look)
+		Input.action_release(look[1])
+
+
+func test_a_dash_shows_the_dash_clip() -> void:
 	Input.action_press(&"dash")
 	_ticks(8)
-	assert_gt(knight.blend.weights()[SwimBlend.CLIPS.find(&"dash")], 0.85, "dashing")
+	assert_gt(_weight(&"dash"), 0.85)
+
+
+func test_a_change_of_swim_shows_in_the_same_frame() -> void:
+	_ticks(60)
+	var idle := _bone("thigh.L").basis.get_rotation_quaternion()
+	player.velocity = Vector3.DOWN * player.swim.max_speed
+	player._process(5.0)  # one frame, long enough for the whole ease
+	assert_gt(rad_to_deg(idle.angle_to(_bone("thigh.L").basis.get_rotation_quaternion())), 30.0, "the knees are up at once")
+
+
+## Else a diagonal mixes kicks that are out of step.
+func test_the_swim_clips_stay_in_step_while_others_play() -> void:
+	for action: StringName in [&"swim_left", &"swim_up", &"swim_forward"]:
+		Input.action_press(action)
+		_ticks(25)
+		Input.action_release(action)
+	var tree: AnimationTree = player.get_node(KNIGHT).find_children("*", "AnimationTree", true, false)[0]
+	var at := func(clip: StringName) -> float: return tree.get("parameters/%s/current_position" % clip)
+	assert_gt(at.call(&"swim_forward"), 0.0)
+	for clip: StringName in [&"swim_back", &"swim_left", &"swim_right", &"swim_up", &"swim_down"]:
+		assert_almost_eq(at.call(clip), at.call(&"swim_forward"), 0.001, clip)
+
+
+## The engine's own frames, not ticks by hand: anything that moves the bones after pose() would show.
+func test_the_aim_holds_in_the_running_game() -> void:
+	player.set_look(0.4, deg_to_rad(70.0))
+	Input.action_press(&"swim_right")
+	player.set_physics_process(true)
+	player.set_process(true)
+	await wait_process_frames(5)
+	for i in 10:
+		await get_tree().process_frame
+		assert_lt(_tip().distance_to(muzzle.global_position), CM, "frame %d" % i)
+		assert_gt(_tipped_up("head"), 30.0, "frame %d, the head looks up" % i)
 
 
 func test_the_end_eases_to_the_idle_even_from_a_dash() -> void:
