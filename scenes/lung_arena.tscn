@@ -29,6 +29,7 @@ void fragment() {
 "
 
 [sub_resource type="ShaderMaterial" id="Material_wall"]
+resource_local_to_scene = true
 render_priority = 0
 shader = SubResource("Shader_grid")
 shader_parameter/base_color = Color(0.62, 0.32, 0.36, 1)
@@ -37,6 +38,7 @@ shader_parameter/cell_size = 2.0
 shader_parameter/line_width = 0.05
 
 [sub_resource type="ShaderMaterial" id="Material_cover"]
+resource_local_to_scene = true
 render_priority = 0
 shader = SubResource("Shader_grid")
 shader_parameter/base_color = Color(0.78, 0.55, 0.42, 1)
@@ -60,6 +62,7 @@ transform_format = 1
 mesh = SubResource("Mesh_mote")
 
 [sub_resource type="Environment" id="Environment_sac"]
+resource_local_to_scene = true
 background_mode = 1
 background_color = Color(0.08, 0.02, 0.03, 1)
 ambient_light_source = 2

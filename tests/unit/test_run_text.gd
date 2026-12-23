@@ -59,5 +59,5 @@ func test_ammo_names_a_running_reload_instead_of_the_rounds() -> void:
 
 func test_end_reason_in_plain_words() -> void:
 	assert_eq(RunText.end_reason(RunState.EndReason.PLAYER_DEAD), "You died")
-	assert_eq(RunText.end_reason(RunState.EndReason.HYPOXIA), "Oxygen ran out")
+	assert_eq(RunText.end_reason(RunState.EndReason.HYPOXIA), "Respiratory failure: blood oxygen too low")
 	assert_eq(RunText.end_reason(RunState.EndReason.NONE), "", "no reason while the run goes on")

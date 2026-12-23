@@ -54,7 +54,7 @@ func test_after_death_shows_the_time_the_reason_and_restart() -> void:
 
 func test_after_hypoxia_names_the_oxygen() -> void:
 	screen.show_end(RunState.EndReason.HYPOXIA, 12.0)
-	assert_eq(_label("Reason").text, "Oxygen ran out")
+	assert_eq(_label("Reason").text, "Respiratory failure: blood oxygen too low")
 	assert_eq(_label("Time").text, "0:12.0")
 
 

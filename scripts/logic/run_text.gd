@@ -43,5 +43,5 @@ static func end_reason(reason: RunState.EndReason) -> String:
 		RunState.EndReason.PLAYER_DEAD:
 			return "You died"
 		RunState.EndReason.HYPOXIA:
-			return "Oxygen ran out"
+			return "Respiratory failure: blood oxygen too low"
 	return ""

@@ -298,6 +298,6 @@ func _check_hud() -> void:
 	if ends.is_empty():
 		return
 	var rows := _main.get_node("EndScreen/Center/Panel/Rows")
-	var why := "You died" if ends[0].reason == RunState.EndReason.PLAYER_DEAD else "Oxygen ran out"
+	var why := "You died" if ends[0].reason == RunState.EndReason.PLAYER_DEAD else "Respiratory failure: blood oxygen too low"
 	_expect(rows.get_node("Reason").text == why, "end text", "it says %s, not %s" % [rows.get_node("Reason").text, why])
 	_expect(rows.get_node("Time").text == clock, "end text", "it says %s, not %s" % [rows.get_node("Time").text, clock])
