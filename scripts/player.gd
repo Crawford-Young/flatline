@@ -37,6 +37,7 @@ func _ready() -> void:
 	_rig.aim_ignores = [get_rid()]
 	_rig.feel.max_speed = swim.max_speed
 	_rig.feel.dash_speed = dash.speed
+	_model.knight.blend.max_speed = swim.max_speed
 	place(global_position)
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
@@ -147,4 +148,6 @@ func _process(delta: float) -> void:
 func _pose(at: Vector3, delta: float) -> void:
 	_rig.advance(at, velocity, delta)
 	aim_point = _rig.crosshair_point()
+	# The dash clock stops with the physics, so an end in mid-dash is told by the standstill.
+	_model.knight.blend.tick(velocity * _rig.global_basis, dash.is_active() and velocity != Vector3.ZERO, delta)
 	_model.pose(at, yaw, _rig.feel.bank, aim_point, _rig.view_forward(), delta)

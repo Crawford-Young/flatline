@@ -72,6 +72,22 @@ func _colour_gap(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
+## The average colour a textured surface shows, sampled at its vertices.
+func _mean_colour(of: MeshInstance3D, material_name: String) -> Color:
+	for i in of.mesh.get_surface_count():
+		var material := of.mesh.surface_get_material(i) as StandardMaterial3D
+		if material.resource_name == material_name:
+			var image := material.albedo_texture.get_image()
+			image.decompress()
+			var uvs: PackedVector2Array = of.mesh.surface_get_arrays(i)[Mesh.ARRAY_TEX_UV]
+			var sum := Color(0, 0, 0)
+			for uv in uvs:
+				sum += image.get_pixelv(Vector2i(uv * Vector2(image.get_size() - Vector2i.ONE)))
+			return sum / uvs.size()
+	fail_test("no material called " + material_name)
+	return Color.BLACK
+
+
 func test_the_parts_a_script_poses_every_frame_are_not_smoothed_again() -> void:
 	assert_true(bacterium.is_physics_interpolated(), "its motion is")
 	for part: String in ["Visual/Cell", "HealthBar"]:
@@ -170,8 +186,8 @@ func test_body_is_about_a_metre_and_reads_apart_from_walls_player_and_tissue() -
 	assert_gt(_colour_gap(albedo, wall.get_shader_parameter("line_color")), 0.35, "not the wall grid")
 	arena.free()
 	var player: Node = load("res://scenes/player.tscn").instantiate()
-	var player_body := (player.get_node("Body/Torso") as MeshInstance3D).get_active_material(0) as StandardMaterial3D
-	assert_gt(_colour_gap(albedo, player_body.albedo_color), 0.35, "not the white player")
+	var knight := player.get_node("Body/Knight/LeukocyteKnight/Skeleton3D/Body") as MeshInstance3D
+	assert_gt(_colour_gap(albedo, _mean_colour(knight, "ivory_armour")), 0.35, "not the white player")
 	player.free()
 	var tissue: Node = load("res://scenes/tissue.tscn").instantiate()
 	var dome := (tissue.get_node("Visual") as MeshInstance3D).get_active_material(0) as StandardMaterial3D

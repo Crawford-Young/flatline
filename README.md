@@ -2,7 +2,7 @@
 
 A 3D over-the-shoulder cell shooter. You are a white blood cell defending a dying lung from bacteria: keep the tissue alive, or the blood runs out of oxygen.
 
-The first stage is a greybox: shapes and movement, no art yet. Built with Godot 4.7 (Forward+) and GDScript, tested with GUT.
+The player is modelled and animated; the lung and the bacteria are still greybox shapes. Built with Godot 4.7 (Forward+) and GDScript, tested with GUT.
 
 ## Play
 
@@ -20,6 +20,10 @@ The first stage is a greybox: shapes and movement, no art yet. Built with Godot 
 | Left mouse | Fire; hold to keep firing |
 | R | Reload (an empty magazine reloads by itself); after the run has ended, restart |
 | Esc | Release the cursor; click to capture it again |
+
+## The Leukocyte Knight
+
+You play a white blood cell in ivory armour with a blaster for a right forearm. The blaster points where you aim, straight up and down included, and the head and chest turn part of the way with it. The legs and the free arm swim the way you move: a clip for each of the six directions, mixed on the diagonals, faster with speed, with a hard kick for the dash and a slow drift at rest.
 
 ## The run
 
@@ -60,6 +64,12 @@ These are the main values the game ships with. Each lives as a constant or defau
 | Camera roll when strafing | 2°, eased at 8 /s | `motion_feel` |
 | Body bank into the motion | 12°, eased at 8 /s | `motion_feel` |
 
+| Body (looks only) | Value | Script |
+|---|---|---|
+| Swim kicks | 1 per second, 1.5 at top speed; a change of direction eases at 8 /s | `swim_blend` |
+| Into / out of the dash kick | 20 /s / 8 /s | `swim_blend` |
+| Part of the view's pitch the chest / head turns | 0.25 / 0.6 | `knight` |
+
 | Bacterium | Value | Script |
 |---|---|---|
 | Speed / acceleration | 3.5 m/s / 9 m/s² | `bacterium` |
@@ -84,3 +94,20 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
 
 The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`.
+
+### The player model
+
+`tools/art/build_leukocyte_knight.py` builds the whole character: mesh, textures, rig and clips. To change it, edit the script, then:
+
+```
+python -m venv ../venv-art          # once, outside the project: Godot would import what is inside
+../venv-art/bin/pip install bpy==5.3.1   # once; on Windows Scripts instead of bin
+../venv-art/bin/python -I tools/art/build_leukocyte_knight.py
+just import
+```
+
+It writes `assets/player/leukocyte_knight.glb`; the import unpacks the textures beside it. Commit all of them. The same script always gives the same model.
+
+## Credits
+
+The Leukocyte Knight is original work made for this repo. It uses no outside models, textures or motion data.

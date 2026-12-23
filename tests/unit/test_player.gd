@@ -309,33 +309,30 @@ func test_hit_marker_stays_hidden_when_a_shot_hits_a_plain_wall() -> void:
 	assert_true(marker != null and not marker.visible, "no marker for a wall")
 
 
-func test_body_is_a_humanoid_stand_in_about_1_8_m_tall() -> void:
-	var body: Node3D = player.get_node("Body")
-	assert_true(body is Node3D and not body is MeshInstance3D, "Body is a plain pivot holding the figure")
+func test_the_body_fills_the_capsule_from_soles_to_fin() -> void:
 	var capsule := (player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
 	assert_not_null(capsule)
 	assert_almost_eq(capsule.radius, 0.4, 0.001)
 	assert_almost_eq(capsule.height, 1.8, 0.001)
-	var head: MeshInstance3D = player.get_node("Body/Head")
-	var top := head.position.y + head.get_aabb().size.y / 2.0
-	assert_almost_eq(top, 0.9, 0.01, "head top is half the capsule height above the origin")
-	assert_not_null(player.get_node_or_null("Body/Torso"))
-	assert_not_null(player.get_node_or_null("Body/LegLeft"))
-	assert_not_null(player.get_node_or_null("Body/LegRight"))
-	assert_not_null(player.get_node_or_null("Body/ArmLeft"))
-	assert_not_null(player.get_node_or_null("Body/Core"))
-	assert_not_null(player.get_node_or_null("Body/WeaponArm/Kickback/Weapon"))
+	var mesh: MeshInstance3D = player.get_node("Body/Knight/LeukocyteKnight/Skeleton3D/Body")
+	var box := mesh.mesh.get_aabb()
+	assert_almost_eq(box.end.y, 0.9, 0.01, "the fin's tip is half the capsule height above the origin")
+	assert_almost_eq(box.position.y, -0.9, 0.01, "and the soles half below it")
+	assert_almost_eq(maxf(box.end.x, -box.position.x), capsule.radius, 0.01, "shoulders as wide as the capsule")
 
 
-func test_visor_is_in_front_of_the_body_along_the_view_forward() -> void:
-	var visor: Node3D = player.get_node("Body/Visor")
+func test_the_body_faces_along_the_view() -> void:
+	var skeleton: Skeleton3D = player.get_node("Body/Knight/LeukocyteKnight/Skeleton3D")
+	var at := func(bone: String) -> Vector3:
+		return skeleton.global_transform * skeleton.get_bone_global_pose(skeleton.find_bone(bone)).origin
 	for yaw in [0.0, 0.8, -2.2]:
 		player.set_look(yaw, 0.0)
 		_ticks(1)
 		var forward := SwimControls.wish_direction(yaw, 0.0, 1.0, 0.0, 0.0)
-		var offset := visor.global_position - player.global_position
-		assert_gt(offset.dot(forward), 0.15, "visor leads the body centre at yaw %s" % yaw)
-		assert_almost_eq(offset.dot(forward.cross(Vector3.UP)), 0.0, 0.01, "and sits on the centreline")
+		var from_fin: Vector3 = at.call("head") - at.call("back_fin")
+		assert_gt(from_fin.dot(forward), 0.1, "the back fin is behind the head at yaw %s" % yaw)
+		var across: Vector3 = at.call("upper_arm.R") - at.call("upper_arm.L")
+		assert_almost_eq(across.normalized().dot(forward.cross(Vector3.UP)), 1.0, 0.02, "the blaster arm is on the right")
 
 
 func test_weapon_arm_points_at_the_wall_point_under_the_crosshair() -> void:
@@ -575,6 +572,7 @@ func test_body_banks_toward_its_velocity_and_levels_at_rest() -> void:
 
 func test_motion_feel_reads_the_movement_tunables() -> void:
 	assert_eq(rig.feel.max_speed, player.swim.max_speed)
+	assert_eq((player.get_node("Body/Knight") as Knight).blend.max_speed, player.swim.max_speed)
 	assert_eq(rig.feel.dash_speed, player.dash.speed)
 
 
