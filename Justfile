@@ -22,6 +22,10 @@ analyze file="":
 test-probe:
     node --test tools/probe/analyze-ride.test.mjs
 
+# whole runs played by a bot: each ending and a restart after it; `just test-run defend:7` for others
+test-run *runs:
+    node tools/run_check/run-check.mjs "{{godot}}" {{runs}}
+
 # open the editor
 edit:
     "{{godot}}" --path . -e
