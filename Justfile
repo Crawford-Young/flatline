@@ -6,6 +6,10 @@ godot := env("GODOT", if os() == "windows" { winget_godot } else { "godot" })
 run:
     "{{godot}}" --path .
 
+# play with one of the looks to pick from: a, b or c
+look name:
+    "{{godot}}" --path . res://scenes/looks.tscn -- --look={{name}}
+
 # play with the capture probe on — each ride writes captures/ride_<stamp>.json
 ride:
     "{{godot}}" --path . tools/probe/ride_probe.tscn

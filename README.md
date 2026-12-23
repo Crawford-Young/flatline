@@ -84,6 +84,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 | Recipe | What it does |
 |---|---|
 | `just run` | Play |
+| `just look a` | Play with one of three looks to pick from: `a` wet living tissue, `b` backlit thin wall, `c` coloured electron microscope. Looks only: same collision, same rules |
 | `just ride` | Play and record a capture to `captures/ride_<stamp>.json` |
 | `just analyze` | Speeds, dashes, shots, damage, run numbers and frame rate from the newest capture; `just analyze <path>` for another |
 | `just ride-scripted` | A headless ride on fixed inputs, to prove the recorder and analyzer |
