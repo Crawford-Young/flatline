@@ -29,7 +29,7 @@ You play a white blood cell in ivory armour with a blaster for a right forearm. 
 
 - **Tissue.** 12 red domes sit on the chamber wall, 150 health each. Eaten tissue turns pale, and dead tissue goes grey and flat. Your shots pass through it.
 - **Oxygen.** It holds while at least two thirds of the tissue lives, and falls faster the more tissue is lost.
-- **The dying lung.** At 75, 50, 25 and 10 oxygen the chamber turns a step darker and greyer, and your sight fails with it: the edges of the view dim and lose their colour. Bacteria, tissue, the crosshair and the HUD stay readable, and you swim and shoot as before.
+- **The dying lung.** At 75, 50, 25 and 10 oxygen the chamber turns a step darker and greyer, and your sight fails with it: the edges of the view dim and lose their colour. The pillars and blobs get a faint light outline, so you can still see what you would swim into. Bacteria, tissue, the crosshair and the HUD stay readable, and you swim and shoot as before.
 - **Waves.** The first starts after 2 s with 5 bacteria, one every 0.8 s. Each later wave adds 2 and starts 4 s after the one before is dead.
 - **Bacteria.** Each goes for the nearest living tissue, or for you if you are within 8 m or no tissue is left. In reach it swells and turns amber for 0.45 s, then bites if its target is still in reach. Dash away and it misses. It swims round a pillar in its way. A shot breaks the wind-up and knocks it back; five shots kill it.
 - **The end.** The run ends when you die or the oxygen runs out. Your score is the time survived.

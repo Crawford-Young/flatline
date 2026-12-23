@@ -6,7 +6,8 @@ extends Node3D
 ## solid convex pieces (WallShell) on the ray_shell layer, for rays only: a body can jam between
 ## that many pieces.
 ## As the lung dies, show_loss() darkens and greys the walls, the backdrop and the haze. The lights stay
-## up, so whatever lives in the chamber stands out all the more.
+## up, so whatever lives in the chamber stands out all the more, and the pillars and blobs get a faint
+## bright outline, so a swimmer still sees them against the dark wall.
 
 const MOTE_COUNT := 900
 const MOTE_RADIUS := 28.0  ## m; inside the 30 m chamber wall
@@ -48,6 +49,7 @@ func show_loss(loss: float) -> void:
 	_environment.background_color = Hypoxia.drained(_backdrop, loss)
 	_environment.fog_light_color = Hypoxia.drained(_haze, loss)
 	for material: ShaderMaterial in _wall_colours:
+		material.set_shader_parameter("loss", loss)
 		for parameter: String in _wall_colours[material]:
 			material.set_shader_parameter(parameter, Hypoxia.drained(_wall_colours[material][parameter], loss))
 

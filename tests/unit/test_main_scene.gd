@@ -546,6 +546,59 @@ func test_the_lung_and_the_view_die_with_the_oxygen() -> void:
 	assert_true((main.get_node("HypoxiaView") as CanvasLayer).visible)
 
 
+## Light the material adds to its outline now, whatever the lamps do.
+func _outline_light(shape: CSGPrimitive3D) -> float:
+	var material := shape.get("material") as ShaderMaterial
+	return _shader_number(material, "edge_glow") * _shader_number(material, "loss")
+
+
+## What the shader works with: the material's own value, or the default in the shader's code.
+func _shader_number(material: ShaderMaterial, parameter: String) -> float:
+	var own: Variant = material.get_shader_parameter(parameter)
+	if own != null:
+		return own
+	var default := RegEx.create_from_string("uniform float %s\\b[^=;]*= ([0-9.]+);" % parameter)
+	var found := default.search(material.shader.code)
+	assert_not_null(found, "the shader has %s" % parameter)
+	return float(found.get_string(1)) if found else 0.0
+
+
+## A dying lung is dark enough to swim into a pillar unseen. The walls around it get no such light.
+func test_everything_standing_in_the_chamber_gets_a_faint_outline_as_the_lung_dies() -> void:
+	_hold_waves()
+	var cover: Array[Node] = []
+	for shape in main.get_node("LungArena/Sac").get_children():
+		if shape.name.begins_with("Pillar") or shape.name.begins_with("Blob"):
+			cover.append(shape)
+	assert_eq(cover.size(), 6)
+	var chamber := main.get_node("LungArena/Sac/Chamber") as CSGPrimitive3D
+	var before := {}
+	main._process(10.0)
+	for shape: CSGPrimitive3D in cover:
+		before[shape] = _outline_light(shape)
+		assert_eq(before[shape], 0.0, "%s, healthy" % shape.name)
+	for level: float in [50.0, 5.0]:
+		main.oxygen.level = level
+		main._process(10.0)
+		for shape: CSGPrimitive3D in cover:
+			var light := _outline_light(shape)
+			assert_gt(light, before[shape], "%s at %s" % [shape.name, level])
+			assert_lt(light, 0.15, "%s stays faint" % shape.name)
+			before[shape] = light
+		assert_eq(_outline_light(chamber), 0.0, "the wall at %s" % level)
+
+
+## Nothing is drawn headless, so this reads the line that draws it: an outline that is missing, lit in
+## a healthy lung or spread over the whole pillar passes every other test.
+func test_the_outline_is_drawn_from_the_loss_and_only_where_the_surface_turns_away() -> void:
+	var cover := main.get_node("LungArena/Sac/PillarA").get("material") as ShaderMaterial
+	var light := RegEx.create_from_string("(?m)^\\s*EMISSION = (.+);").search(cover.shader.code)
+	assert_not_null(light, "the shader draws light of its own")
+	if light:
+		for part: String in ["loss *", "edge_glow *", "dot(NORMAL, VIEW)"]:
+			assert_string_contains(light.get_string(1), part)
+
+
 func test_a_fresh_arena_is_healthy_again_after_one_died() -> void:
 	var healthy := _arena_colours(autofree(load("res://scenes/lung_arena.tscn").instantiate()))
 	main.oxygen.level = 5.0
