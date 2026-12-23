@@ -571,9 +571,14 @@ func test_body_banks_toward_its_velocity_and_levels_at_rest() -> void:
 
 
 func test_motion_feel_reads_the_movement_tunables() -> void:
-	assert_eq(rig.feel.max_speed, player.swim.max_speed)
-	assert_eq((player.get_node("Body/Knight") as Knight).blend.max_speed, player.swim.max_speed)
-	assert_eq(rig.feel.dash_speed, player.dash.speed)
+	var tuned: Player = PLAYER.instantiate()
+	tuned.swim.max_speed = 9.0  # not the defaults, which every script shares
+	tuned.dash.speed = 25.0
+	add_child_autofree(tuned)
+	var feel := (tuned.get_node("CameraPivot") as CameraRig).feel
+	assert_eq(feel.max_speed, 9.0)
+	assert_eq(feel.dash_speed, 25.0)
+	assert_eq((tuned.get_node("Body/Knight") as Knight).blend.max_speed, 9.0)
 
 
 func test_each_shot_spends_a_round_and_the_emptying_shot_reloads_by_itself() -> void:
@@ -681,14 +686,14 @@ func test_the_view_kick_never_reaches_the_aim_the_shot_or_the_arm() -> void:
 	assert_eq(Vector2(player.yaw, player.pitch), Vector2(0.3, 0.1))
 
 
-func test_a_shot_snaps_the_arm_model_back_without_moving_the_muzzle_or_the_aim() -> void:
+func test_a_shot_snaps_the_flash_back_without_moving_the_muzzle_or_the_aim() -> void:
 	_wall_ahead()
 	await wait_physics_frames(3)
-	var kickback: Node3D = player.get_node("Body/WeaponArm/Kickback")
+	var flash: Node3D = player.get_node(FLASH)
 	var arm: Node3D = player.get_node("Body/WeaponArm")
 	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
 	_ticks(1)
-	assert_eq(kickback.position, Vector3.ZERO, "at rest")
+	assert_eq(flash.position, Vector3.ZERO, "at rest")
 	var rest_muzzle := muzzle.global_position
 	var rest_forward := -arm.global_basis.z
 	var rest_aim := player.aim_point
@@ -696,12 +701,12 @@ func test_a_shot_snaps_the_arm_model_back_without_moving_the_muzzle_or_the_aim()
 	player._physics_process(tick)
 	Input.action_release(&"fire")
 	player._process(0.0)
-	assert_almost_eq(kickback.position.z, 0.12, EPS, "the model slid back along the arm")
+	assert_almost_eq(flash.position.z, 0.12, EPS, "the flash slid back along the arm")
 	assert_almost_eq(muzzle.global_position, rest_muzzle, Vector3.ONE * EPS, "the shot origin did not move")
 	assert_almost_eq(-arm.global_basis.z, rest_forward, Vector3.ONE * EPS, "nor the arm's aim")
 	assert_almost_eq(player.aim_point, rest_aim, Vector3.ONE * EPS)
 	_ticks(60)
-	assert_eq(kickback.position.z, 0.0, "it settles back")
+	assert_eq(flash.position.z, 0.0, "it settles back")
 
 
 func test_takes_the_shared_damage_contract_with_a_direction() -> void:

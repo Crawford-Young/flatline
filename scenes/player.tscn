@@ -56,8 +56,6 @@ script = ExtResource("7_knight")
 [node name="WeaponArm" type="Node3D" parent="Body"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.31, 0.4, 0)
 
-[node name="Kickback" type="Node3D" parent="Body/WeaponArm"]
-
 [node name="Muzzle" type="Marker3D" parent="Body/WeaponArm"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, -0.95)
 

@@ -1,6 +1,6 @@
 extends GutTest
-## SwimBlend: how much of each clip the player's body shows, read off the swim in view space
-## (x right, y up, -z forward).
+## SwimBlend: how much of each clip the player's body shows, read off the swim as the upright
+## body sees it (x right, y up, -z the way it faces).
 
 const TICK := 1.0 / 60.0
 const EPS := 0.00001
@@ -36,7 +36,7 @@ func test_starts_idle() -> void:
 	assert_eq(blend.tempo(), 1.0)
 
 
-func test_top_speed_along_each_view_axis_shows_only_that_clip() -> void:
+func test_top_speed_along_each_axis_shows_only_that_clip() -> void:
 	var clips := {
 		Vector3.FORWARD: &"swim_forward", Vector3.BACK: &"swim_back", Vector3.LEFT: &"swim_left",
 		Vector3.RIGHT: &"swim_right", Vector3.UP: &"swim_up", Vector3.DOWN: &"swim_down"}

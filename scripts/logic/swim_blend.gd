@@ -1,7 +1,7 @@
 class_name SwimBlend
 extends RefCounted
-## Which of the body's clips play, and how much of each, read off the swim: the velocity in view
-## space (x right, y up, -z forward) and whether it is a dash.
+## Which of the body's clips play, and how much of each, read off the swim: the velocity as the
+## upright body sees it (x right, y up, -z the way it faces) and whether it is a dash.
 ## The velocity is eased, not the weights. So a flip runs through the idle: a kick mixed with its
 ## opposite would hold the legs still instead.
 
@@ -24,10 +24,10 @@ var _dash := 0.0  ## eased share of the dash clip
 
 
 ## A non-positive delta changes nothing.
-func tick(view_velocity: Vector3, dashing: bool, delta: float) -> void:
+func tick(body_velocity: Vector3, dashing: bool, delta: float) -> void:
 	if delta <= 0.0:
 		return
-	var swim := (view_velocity / maxf(max_speed, MIN_SPEED)).limit_length(1.0)
+	var swim := (body_velocity / maxf(max_speed, MIN_SPEED)).limit_length(1.0)
 	_swim = swim + (_swim - swim) * exp(-SWIM_RATE * delta)
 	if _swim.distance_to(swim) < SETTLE:
 		_swim = swim
