@@ -38,6 +38,7 @@ const SEPARATION_WEIGHT := 0.5  ## strongest push as a fraction of SPEED
 ## about 0.62 m slid in the 0.2 s stagger and 0.89 m in all.
 const KNOCKBACK_SPEED := 4.0
 const STAGGER_TIME := 0.2  ## s a damaging shot holds its steering at zero (12 ticks)
+const WALL_TIME := 0.05  ## s it goes on steering round a wall after it last pressed on it (3 ticks)
 
 const REACTION_TIME := 0.15  ## s the hit reaction takes to settle
 const PUNCH_SCALE := 0.25  ## extra visual scale at the moment of a hit (1.25x)
@@ -57,6 +58,8 @@ var victim: Object = null
 var crowd: Array[Vector3] = []  ## where every live bacterium is, itself included
 
 var _has_target := false
+var _wall := Vector3.ZERO  ## outward normal of the wall it last pressed on
+var _wall_left := 0.0  ## s it still steers round that wall
 var _reaction := FadeTimer.new(REACTION_TIME)
 var _material: StandardMaterial3D
 var _body_color: Color
@@ -122,10 +125,17 @@ func _physics_process(delta: float) -> void:
 	var steer := Vector3.ZERO
 	if _has_target:
 		steer = steering.velocity(global_position, target_position, crowd)
-	if is_on_wall():
-		steer = steering.round_wall(steer, velocity, get_wall_normal())
+	if is_on_wall():  # kept for a moment, since at an edge the contact comes and goes from tick to tick
+		_wall = get_wall_normal()
+		_wall_left = WALL_TIME
+	if _wall_left > 0.0:
+		_wall_left -= delta
+		steer = steering.round_wall(steer, velocity, _wall)
 	velocity = motion.step(velocity, steer, delta)
-	move_and_slide()  # a wall stops the slide, knockback included: the slid velocity carries on
+	move_and_slide()
+	# A floating body slides along a wall but keeps its velocity, so it would go on pressing.
+	if is_on_wall() and velocity.dot(get_wall_normal()) < 0.0:
+		velocity = velocity.slide(get_wall_normal())
 	if not motion.is_staggered() and velocity.dot(steer) >= 0.0:
 		_face(velocity)  # a knockback or a reversal keeps the old facing rather than spinning round
 	var distance := INF

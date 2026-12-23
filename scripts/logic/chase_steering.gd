@@ -62,14 +62,16 @@ func velocity(from: Vector3, target: Vector3, neighbours: Array[Vector3]) -> Vec
 	return (chase(from, target) + push).limit_length(speed)
 
 
-## The steering for something pressed against a wall with outward `normal`. Swimming fairly straight into
-## it, it goes along the wall at full steering speed instead, keeping the way it already drifts: sliding
+## The steering for something pressed against a wall with outward `normal`: along the wall at full
+## steering speed. Swimming fairly straight into it, it keeps the way it already drifts: sliding
 ## toward the target alone would come to rest on the spot nearest to it. Only the level part of that way
 ## counts, since the pillars stand upright: up and down one there is no way round.
 func round_wall(steer: Vector3, drift: Vector3, normal: Vector3) -> Vector3:
 	var into := -steer.normalized().dot(normal)
-	if into <= HEAD_ON:
+	if into <= 0.0:
 		return steer
+	if into <= HEAD_ON:
+		return steer.slide(normal).normalized() * steer.length()
 	var level := Vector3(1.0, 0.0, 1.0)
 	for way: Vector3 in [(drift.slide(normal) * level).slide(normal), (steer.slide(normal) * level).slide(normal)]:
 		if way.length() > MIN_DRIFT:
