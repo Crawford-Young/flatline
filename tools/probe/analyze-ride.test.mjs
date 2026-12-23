@@ -1,4 +1,4 @@
-// node --test tools/probe/ — checks analyze-ride.mjs against hand-built captures with known answers.
+// just test-probe — checks analyze-ride.mjs against hand-built captures with known answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyze, formatReport } from "./analyze-ride.mjs";
@@ -501,6 +501,21 @@ test("v7: GPU times apart for each look, without the late ones after a switch", 
   const { looks } = analyze(capture).frames;
   assert.deepEqual(looks.map((l) => [l.look, l.gpu.count, l.gpu.median, l.gpu.worst]), [["now", 24, 2, 3], ["b", 12, 5, 5]]);
   assert.match(formatReport(analyze(capture)), /in look b .*median 5\.00 ms/);
+});
+
+test("v8: the rules and looks played, and what healed; older files say there was no choice", () => {
+  const cap = v6Capture({ frame_us: [], cpu_us: [], gpu_us: [] }, { events: [
+    { t: 0, type: "look", look: "a", frame: 0 }, { t: 40, type: "tissue_healed", unit: 3 }, { t: 41.5, type: "look", look: "b", frame: 9 }] });
+  assert.match(line(analyze(cap), "rules"), /today's \(no choice before format v8\)/);
+  assert.match(line(analyze(cap), "look"), /today's \(no choice before format v7\)/);
+  assert.equal(line(analyze(runCapture(10)), "tissue healed"), undefined);
+  cap.header.version = 8;
+  cap.header.rules = { name: "mark", heals: 2, wave_limit: 75, marks_bites: true };
+  assert.equal(line(analyze(cap), "rules"), "rules              mark: heals 2 a clearing, a wave at least every 75 s, bites marked");
+  assert.equal(line(analyze(cap), "look"), "look               a from 0.0 s, b from 41.5 s");
+  assert.equal(line(analyze(cap), "tissue healed"), "tissue healed      #3 at 40.00 s");
+  cap.header.rules = { name: "now", heals: 0, wave_limit: 0, marks_bites: false };
+  assert.match(line(analyze(cap), "rules"), /now: heals 0 a clearing, each wave waits for the last, bites not marked/);
 });
 
 test("v6: the card and the window, with the sizes it was changed to", () => {

@@ -28,6 +28,18 @@ func damage(index: int, amount: float) -> bool:
 	return _units[index].damage(amount)
 
 
+## Brings the unit with the least health left back to full: a dead one while there is one. Returns its index, or
+## -1 when none is hurt.
+func heal_worst() -> int:
+	var worst := -1
+	for i in _units.size():
+		if _units[i].current < _units[i].max_health and (worst < 0 or _units[i].current < _units[worst].current):
+			worst = i
+	if worst >= 0:
+		_units[worst].restore()
+	return worst
+
+
 func living_indices() -> Array[int]:
 	var out: Array[int] = []
 	for i in _units.size():

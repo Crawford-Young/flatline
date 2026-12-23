@@ -134,3 +134,60 @@ func test_zero_spawn_interval_releases_the_wave_and_never_over_spawns() -> void:
 	assert_eq(total, 3, "a zero interval releases the rest of the wave on the next tick")
 	assert_eq(wd.tick(1000.0), 0, "and never more than the wave holds")
 	assert_eq(wd.enemies_alive, 3)
+
+
+func test_without_a_limit_a_wave_left_alive_waits_for_ever() -> void:
+	wd.tick(1000.0)
+	for i in 50:
+		assert_eq(wd.tick(100.0), 0)
+	assert_eq(wd.wave_number, 1)
+
+
+func test_with_a_limit_the_next_wave_comes_though_some_are_left() -> void:
+	wd.wave_limit = 30.0
+	wd.tick(2.0)
+	wd.tick(10.0)
+	assert_eq(wd.enemies_alive, 3)
+	assert_almost_eq(wd.next_wave_in(), 20.0, 0.001)
+	wd.tick(19.9)
+	assert_eq(wd.wave_number, 1)
+	assert_eq(wd.tick(0.2), 1, "its first enemy comes as it starts")
+	assert_eq(wd.wave_number, 2)
+	assert_eq(wd.enemies_alive, 4)
+	assert_almost_eq(wd.next_wave_in(), 30.0, 0.001)
+
+
+func test_with_a_limit_a_cleared_wave_still_brings_the_next_after_the_pause() -> void:
+	wd.wave_limit = 30.0
+	wd.tick(2.0)
+	wd.tick(10.0)
+	for i in 3:
+		wd.notify_enemy_killed()
+	assert_almost_eq(wd.next_wave_in(), wd.intermission, 0.001)
+	wd.tick(wd.intermission)
+	assert_eq(wd.wave_number, 2)
+
+
+func test_a_limit_shorter_than_the_spawning_waits_for_the_whole_wave() -> void:
+	wd.wave_limit = 0.1
+	wd.spawn_interval = 1.0
+	wd.tick(2.0)
+	wd.tick(1.0)
+	assert_eq(wd.wave_number, 1)
+	assert_eq(wd.next_wave_in(), 0.0)
+	wd.tick(1.0)
+	wd.tick(0.1)
+	assert_eq(wd.wave_number, 2)
+
+
+func test_cleared_comes_once_when_none_is_alive_or_to_come() -> void:
+	watch_signals(wd)
+	wd.tick(2.0)
+	wd.notify_enemy_killed()
+	assert_signal_not_emitted(wd, "cleared", "two are still to come")
+	wd.tick(1000.0)
+	wd.notify_enemy_killed()
+	assert_signal_not_emitted(wd, "cleared")
+	wd.notify_enemy_killed()
+	wd.notify_enemy_killed()
+	assert_signal_emit_count(wd, "cleared", 1)

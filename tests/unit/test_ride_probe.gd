@@ -19,12 +19,21 @@ func before_each() -> void:
 func after_each() -> void:
 	if is_instance_valid(probe):
 		probe.free()
+	RuleSet.chosen = RuleSet.TODAY
 	if not DirAccess.dir_exists_absolute(DIR):
 		return
 	for file in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR.path_join(file))
 	DirAccess.remove_absolute(DIR.path_join(".gdignore"))
 	DirAccess.remove_absolute(DIR)
+
+
+## Puts the probe in the tree and answers its question.
+func _launch(rules := RuleSet.TODAY) -> void:
+	add_child(probe)
+	var picker: RulePicker = probe.get_node("RulePicker")
+	picker._process(RulePicker.DELAY)
+	picker.pick(rules)
 
 
 func _note() -> CanvasLayer:
@@ -36,7 +45,7 @@ func _label() -> Label:
 
 
 func test_a_line_says_where_and_when_the_ride_is_saved() -> void:
-	add_child(probe)
+	_launch()
 	assert_not_null(_label(), "the line is there from the start of the run")
 	assert_true(_label().is_visible_in_tree())
 	assert_eq(_label().text, "Recording this ride. It is saved when you close the game or restart, in %s"
@@ -44,7 +53,7 @@ func test_a_line_says_where_and_when_the_ride_is_saved() -> void:
 
 
 func test_the_line_is_drawn_under_the_hud_and_over_the_dying_lung_and_ignores_the_mouse() -> void:
-	add_child(probe)
+	_launch()
 	assert_lt(_note().layer, (probe.get_node("Main/RunHud") as CanvasLayer).layer, "under the HUD")
 	assert_gt(_note().layer, (probe.get_node("Main/HypoxiaView") as CanvasLayer).layer, "over the dying lung's view")
 	assert_eq(_label().mouse_filter, Control.MOUSE_FILTER_IGNORE)
@@ -68,7 +77,7 @@ func test_a_long_windows_path_fits_the_window_on_one_line_clear_of_the_hud() -> 
 
 
 func test_the_line_goes_after_some_seconds() -> void:
-	add_child(probe)
+	_launch()
 	var timer: Timer = _note().get_node("Timer")
 	assert_between(timer.wait_time, 5.0, 12.0, "long enough to read, gone early in the run")
 	assert_false(timer.is_stopped(), "counting from the start of the run")
@@ -80,7 +89,7 @@ func test_the_line_goes_after_some_seconds() -> void:
 
 ## Headless nothing is drawn, so only the frames' absence shows here; the exported build proves their presence.
 func test_the_saved_ride_holds_frame_columns_and_window_changes() -> void:
-	add_child(probe)
+	_launch()
 	await wait_process_frames(5)
 	get_window().size_changed.emit()
 	probe.free()
@@ -90,6 +99,30 @@ func test_the_saved_ride_holds_frame_columns_and_window_changes() -> void:
 	assert_eq(saved.frames, {"frame_us": [], "cpu_us": [], "gpu_us": []})
 	assert_eq(saved.events.map(func(event: Dictionary) -> String: return event.type), ["look", "window"])
 	assert_eq([saved.events[0].look, saved.events[0].frame], ["now", 0.0])
+
+
+func test_nothing_runs_or_records_before_the_rules_are_picked() -> void:
+	add_child(probe)
+	await wait_physics_frames(5)
+	get_window().size_changed.emit()
+	assert_null(probe.get_node_or_null("Main"))
+	probe.free()
+	assert_eq(DirAccess.get_files_at(DIR).size() if DirAccess.dir_exists_absolute(DIR) else 0, 0)
+
+
+func test_the_picked_rules_are_played_named_on_screen_and_saved_with_what_healed() -> void:
+	_launch("heal")
+	assert_eq(probe.get_node("Main").rules.name, "heal")
+	assert_string_contains(probe.get_node("RuleLabel").label.text, "Rules: Healing")
+	probe.get_node("Main/Tissue/Tissue4").apply_damage(150.0)
+	await wait_physics_frames(2)
+	probe.get_node("Main")._on_wave_cleared()
+	probe.free()
+	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR.path_join(DirAccess.get_files_at(DIR)[0])))
+	assert_eq(saved.header.rules.name, "heal")
+	var told: Array = saved.events.filter(func(event: Dictionary) -> bool: return event.has("unit"))
+	assert_eq(told.map(func(event: Dictionary) -> Array: return [event.type, event.unit]),
+		[["tissue_death", 4.0], ["tissue_healed", 4.0]])
 
 
 func test_both_exported_builds_boot_the_probe_and_leave_out_the_same_files() -> void:

@@ -1,6 +1,6 @@
 class_name Health
 extends RefCounted
-## Hit points clamped to [0, max_health]. Death is permanent.
+## Hit points clamped to [0, max_health]. Only restore() brings them back, from death too.
 
 const DEFAULT_MAX := 100.0
 
@@ -23,3 +23,7 @@ func damage(amount: float) -> bool:
 		return false
 	current = maxf(current - amount, 0.0)
 	return is_dead()
+
+
+func restore() -> void:
+	current = max_health
