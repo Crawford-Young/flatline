@@ -30,7 +30,7 @@ You play a white blood cell in ivory armour with a blaster for a right forearm. 
 - **Tissue.** 12 red domes sit on the chamber wall, 150 health each. Eaten tissue darkens, and dead tissue goes grey and flat. Your shots pass through it.
 - **Oxygen.** It holds while at least two thirds of the tissue lives, and falls faster the more tissue is lost.
 - **Waves.** The first starts after 2 s with 5 bacteria, one every 0.8 s. Each later wave adds 2 and starts 4 s after the one before is dead.
-- **Bacteria.** Each goes for the nearest living tissue, or for you if you are within 8 m or no tissue is left. In reach it swells and turns amber for 0.45 s, then bites if its target is still in reach. Dash away and it misses. A shot breaks the wind-up and knocks it back; five shots kill it.
+- **Bacteria.** Each goes for the nearest living tissue, or for you if you are within 8 m or no tissue is left. In reach it swells and turns amber for 0.45 s, then bites if its target is still in reach. Dash away and it misses. It swims round a pillar in its way. A shot breaks the wind-up and knocks it back; five shots kill it.
 - **The end.** The run ends when you die or the oxygen runs out. Your score is the time survived.
 
 ## Feel numbers
@@ -89,6 +89,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just edit` | Open the editor |
 | `just test` | Unit tests (GUT, headless) |
 | `just test-probe` | Analyzer tests (node) |
+| `just test-run` | A bot plays whole runs headless: one to each ending, one defended, with a restart after each; fails on any engine error or broken rule |
 | `just import` | Import assets; run it after adding or changing one |
 | `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |

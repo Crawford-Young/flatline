@@ -117,6 +117,11 @@ jobs:
             exit 1
           fi
 
+      - name: Whole runs (each ending, then a restart)
+        run: |
+          set -euo pipefail
+          just test-run 2>&1 | tee runs.txt
+
       - name: Upload run output
         uses: actions/upload-artifact@v7
         if: failure()
@@ -125,6 +130,7 @@ jobs:
           path: |
             gut-output.txt
             launch.txt
+            runs.txt
           retention-days: 7
 
   windows-build:
@@ -185,7 +191,7 @@ jobs:
             echo "::error::The export emitted errors or warnings."
             exit 1
           fi
-          if grep -aEq "addons/gut/gut|tests/unit/|node_modules/|tools/art/" build/windows/Flatline.pck; then
+          if grep -aEq "addons/gut/gut|tests/unit/|node_modules/|tools/art/|tools/run_check/" build/windows/Flatline.pck; then
             echo "::error::The package holds dev files."
             exit 1
           fi
