@@ -2,13 +2,13 @@ class_name Tissue
 extends Node3D
 ## One alveolus on the chamber wall: a greybox dome standing for one unit of the TissueField its
 ## owner passes to setup. Bacteria bite it through apply_damage, aiming at its bite point, which sits
-## BITE_OFFSET in front of the dome (along local -Z) in open chamber space. Living tissue glows red,
-## darkening as it is eaten; dead tissue is dark, unlit and collapsed into the wall. It has no
-## collision: shots, the camera arm and bacteria pass through to the wall behind.
+## BITE_OFFSET in front of the dome (along local -Z) in open chamber space. Living tissue glows red
+## and turns pale as it is eaten; dead tissue is pale grey, unlit and collapsed into the wall. It has
+## no collision: shots, the camera arm and bacteria pass through to the wall behind.
 
 const BITE_OFFSET := 1.2  ## m in front of the dome centre (local -Z) a bacterium is sent to
 const ALIVE_COLOR := Color(0.95, 0.12, 0.2)  ## full health: bright arterial red
-const DEAD_COLOR := Color(0.2, 0.17, 0.16)  ## dead: dark grey
+const DEAD_COLOR := Color(0.8, 0.76, 0.7)  ## dead: pale grey, apart from the wall in a healthy or dying lung
 const ALIVE_GLOW := 0.8  ## emission energy at full health
 const ALIVE_DEPTH := 0.5  ## visual scale along the wall normal while alive (a dome)
 const DEAD_DEPTH := 0.15  ## and once dead (sunk flat into the wall)

@@ -1,0 +1,44 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/hypoxia_view.gd" id="1_view"]
+
+[sub_resource type="Shader" id="Shader_view"]
+code = "shader_type canvas_item;
+// Tunnel vision: the middle of the view keeps most of its colour and all of its light, so what the
+// player aims at stays readable; the edges go grey and dark.
+
+uniform sampler2D view : hint_screen_texture, repeat_disable, filter_nearest;
+uniform float loss : hint_range(0.0, 1.0) = 0.0;
+uniform float centre_drain;
+uniform float edge_drain;
+uniform float edge_dim;
+
+void fragment() {
+	float edge = smoothstep(0.35, 1.3, length(SCREEN_UV * 2.0 - 1.0));
+	vec3 colour = texture(view, SCREEN_UV).rgb;
+	float grey = dot(colour, vec3(0.2126, 0.7152, 0.0722));
+	colour = mix(colour, vec3(grey), loss * mix(centre_drain, edge_drain, edge));
+	COLOR = vec4(colour * (1.0 - loss * edge_dim * edge), 1.0);
+}
+"
+
+[sub_resource type="ShaderMaterial" id="Material_view"]
+shader = SubResource("Shader_view")
+shader_parameter/loss = 0.0
+shader_parameter/centre_drain = 0.3
+shader_parameter/edge_drain = 0.6
+shader_parameter/edge_dim = 0.5
+
+[node name="HypoxiaView" type="CanvasLayer"]
+layer = 0
+visible = false
+script = ExtResource("1_view")
+
+[node name="Screen" type="ColorRect" parent="."]
+material = SubResource("Material_view")
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2

@@ -5,6 +5,7 @@ extends Node3D
 ## the nearest living tissue, ticks oxygen from the healthy tissue fraction and the run clock, and
 ## ends the run once, on the player's death or hypoxia. After the end nothing spawns, bites or
 ## steers and the player stops responding; the tree is never paused (the ride probe keeps running).
+## The falling oxygen also shows: Hypoxia turns it into a loss that the arena and the HypoxiaView draw.
 ## The RunHud shows the HUD reads every frame; at the end the EndScreen comes up, and its Restart
 ## reloads the running scene (main.tscn, or the ride probe around it), a fresh launch.
 
@@ -28,6 +29,7 @@ var tissue_field := TissueField.new()
 var wave_director := WaveDirector.new()
 var oxygen := Oxygen.new()
 var run_state := RunState.new()
+var hypoxia := Hypoxia.new()
 
 var _tissues: Array[Tissue] = []
 var _bacteria: Array[Bacterium] = []
@@ -40,6 +42,8 @@ var _pending_spawns := 0
 var reload_scene: Callable
 
 @onready var _player: Player = $Player
+@onready var _arena: LungArena = $LungArena
+@onready var _hypoxia_view: HypoxiaView = $HypoxiaView
 @onready var _hud: RunHud = $RunHud
 @onready var _end_screen: EndScreen = $EndScreen
 @onready var _spawn: Marker3D = $LungArena/PlayerSpawn
@@ -60,8 +64,11 @@ func _ready() -> void:
 	_show_hud()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
 	_show_hud()
+	hypoxia.tick(delta, oxygen.level)
+	_arena.show_loss(hypoxia.loss)
+	_hypoxia_view.show_loss(hypoxia.loss)
 
 
 func _physics_process(delta: float) -> void:

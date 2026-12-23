@@ -509,6 +509,90 @@ func test_hud_shows_the_loop_live() -> void:
 	assert_eq(_hud_text("Time"), "Time 0:01.0", "and the clock")
 
 
+## Colours the arena shows now: wall, wall grid, pillar, backdrop and haze.
+func _arena_colours(arena: Node) -> Array[Color]:
+	var wall := (arena.get_node("Sac/Chamber") as CSGSphere3D).material as ShaderMaterial
+	var cover := (arena.get_node("Sac/PillarA") as CSGCylinder3D).material as ShaderMaterial
+	var environment := (arena.get_node("WorldEnvironment") as WorldEnvironment).environment
+	return [wall.get_shader_parameter("base_color"), wall.get_shader_parameter("line_color"),
+		cover.get_shader_parameter("base_color"), environment.background_color, environment.fog_light_color]
+
+
+func _view_loss() -> float:
+	return (main.get_node("HypoxiaView/Screen").material as ShaderMaterial).get_shader_parameter("loss")
+
+
+func test_the_lung_and_the_view_stay_as_they_were_while_the_oxygen_is_high() -> void:
+	_hold_waves()
+	var healthy := _arena_colours(main.get_node("LungArena"))
+	main.oxygen.level = 80.0
+	main._process(10.0)
+	assert_eq(_arena_colours(main.get_node("LungArena")), healthy)
+	assert_false((main.get_node("HypoxiaView") as CanvasLayer).visible, "no pass over the healthy view")
+
+
+func test_the_lung_and_the_view_die_with_the_oxygen() -> void:
+	_hold_waves()
+	var before := _arena_colours(main.get_node("LungArena"))
+	for level: float in [50.0, 5.0]:
+		main.oxygen.level = level
+		main._process(10.0)
+		var now := _arena_colours(main.get_node("LungArena"))
+		for i in now.size():
+			assert_lt(now[i].get_luminance(), before[i].get_luminance(), "colour %d darker at %s" % [i, level])
+			assert_lt(now[i].s, before[i].s, "colour %d greyer at %s" % [i, level])
+		assert_eq(_view_loss(), Hypoxia.loss_at(level))
+		before = now
+	assert_true((main.get_node("HypoxiaView") as CanvasLayer).visible)
+
+
+func test_a_fresh_arena_is_healthy_again_after_one_died() -> void:
+	var healthy := _arena_colours(autofree(load("res://scenes/lung_arena.tscn").instantiate()))
+	main.oxygen.level = 5.0
+	main._process(10.0)
+	assert_ne(_arena_colours(main.get_node("LungArena")), healthy)
+	assert_eq(_arena_colours(autofree(load("res://scenes/lung_arena.tscn").instantiate())), healthy)
+
+
+func test_failing_sight_covers_the_view_but_not_the_crosshair_the_hud_or_a_click() -> void:
+	var view := main.get_node("HypoxiaView") as CanvasLayer
+	var screen := view.get_node("Screen") as Control
+	assert_lt(view.layer, (main.get_node("Player/Hud") as CanvasLayer).layer, "under the crosshair")
+	assert_lt(view.layer, _hud().layer, "under the HUD")
+	assert_lt(view.layer, _end_screen().layer, "under the end screen")
+	view.show()
+	assert_eq(screen.get_rect(), screen.get_viewport_rect(), "the whole view")
+	assert_eq(screen.mouse_filter, Control.MOUSE_FILTER_IGNORE)
+
+
+## The view pass keeps the middle of the screen in colour, so living things still read there.
+func test_bacteria_and_tissue_read_apart_from_the_dying_wall() -> void:
+	main.oxygen.level = 5.0
+	main._process(10.0)
+	var keep := 1.0 - float((main.get_node("HypoxiaView/Screen").material as ShaderMaterial).get_shader_parameter("centre_drain"))
+	var walls := _arena_colours(main.get_node("LungArena")).slice(0, 3)
+	var cell: Node = autofree(load("res://scenes/bacterium.tscn").instantiate())
+	var body := (cell.get_node("Visual/Cell/Body") as MeshInstance3D).get_active_material(0) as StandardMaterial3D
+	for colour: Color in [body.albedo_color, Bacterium.WARNING_COLOR, Tissue.ALIVE_COLOR]:
+		for wall: Color in walls:
+			var gap := Vector3(colour.r - wall.r, colour.g - wall.g, colour.b - wall.b).length() * keep
+			assert_gt(gap, 0.25, "%s against %s" % [colour, wall])
+
+
+func test_tissue_reads_apart_from_its_wall_at_any_health_and_oxygen() -> void:
+	var tissue := main.get_node("Tissue").get_child(0) as Tissue
+	var shown := (tissue.get_node("Visual") as MeshInstance3D).material_override as StandardMaterial3D
+	for health: int in [150, 75, 30, 5, 0]:
+		tissue.apply_damage(tissue.health_fraction() * 150.0 - health)
+		for level: float in [100.0, 70.0, 45.0, 20.0, 5.0]:
+			main.oxygen.level = level
+			main._process(10.0)
+			var wall := _arena_colours(main.get_node("LungArena"))[0]
+			var tint := shown.albedo_color
+			var gap := Vector3(tint.r - wall.r, tint.g - wall.g, tint.b - wall.b).length()
+			assert_gt(gap, 0.25, "%d health at %d oxygen" % [health, level])
+
+
 func test_hud_shows_the_dash_charges_live() -> void:
 	_hold_waves()
 	var lit := (main.get_node("RunHud/Panel/Rows/Stamina/Pip1") as Control).self_modulate
@@ -547,7 +631,7 @@ func test_hypoxia_shows_the_end_screen_with_the_reason() -> void:
 	main.oxygen.level = 0.01
 	_hand_tick(2)
 	assert_true(_end_screen().visible)
-	assert_eq(_end_text("Reason"), "Oxygen ran out")
+	assert_eq(_end_text("Reason"), "Respiratory failure: blood oxygen too low")
 
 
 func test_restart_reloads_the_running_scene_by_default() -> void:

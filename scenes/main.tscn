@@ -5,6 +5,7 @@
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_player"]
 [ext_resource type="PackedScene" path="res://scenes/run_hud.tscn" id="4_hud"]
 [ext_resource type="PackedScene" path="res://scenes/end_screen.tscn" id="5_end"]
+[ext_resource type="PackedScene" path="res://scenes/hypoxia_view.tscn" id="6_hypoxia"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_main")
@@ -16,6 +17,8 @@ script = ExtResource("1_main")
 [node name="Tissue" type="Node3D" parent="."]
 
 [node name="Bacteria" type="Node3D" parent="."]
+
+[node name="HypoxiaView" parent="." instance=ExtResource("6_hypoxia")]
 
 [node name="RunHud" parent="." instance=ExtResource("4_hud")]
 
