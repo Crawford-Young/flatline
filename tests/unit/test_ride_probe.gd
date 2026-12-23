@@ -19,6 +19,8 @@ func before_each() -> void:
 func after_each() -> void:
 	if is_instance_valid(probe):
 		probe.free()
+	if not DirAccess.dir_exists_absolute(DIR):
+		return
 	for file in DirAccess.get_files_at(DIR):
 		DirAccess.remove_absolute(DIR.path_join(file))
 	DirAccess.remove_absolute(DIR.path_join(".gdignore"))
@@ -41,11 +43,10 @@ func test_a_line_says_where_and_when_the_ride_is_saved() -> void:
 		% RideCapture.shown_path(ProjectSettings.globalize_path(DIR), OS.get_name()))
 
 
-func test_the_line_is_drawn_under_the_crosshair_and_the_hud_and_ignores_the_mouse() -> void:
+func test_the_line_is_drawn_under_the_hud_and_over_the_dying_lung_and_ignores_the_mouse() -> void:
 	add_child(probe)
-	assert_lt(_note().layer, (probe.get_node("Main/Player/Hud") as CanvasLayer).layer, "under the crosshair")
 	assert_lt(_note().layer, (probe.get_node("Main/RunHud") as CanvasLayer).layer, "under the HUD")
-	assert_gt(_note().layer, -1, "over the 3D view")
+	assert_gt(_note().layer, (probe.get_node("Main/HypoxiaView") as CanvasLayer).layer, "over the dying lung's view")
 	assert_eq(_label().mouse_filter, Control.MOUSE_FILTER_IGNORE)
 
 

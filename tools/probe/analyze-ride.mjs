@@ -257,19 +257,20 @@ export function analyzeReloads(capture) {
   return { count: reloads.length, manual, automatic: reloads.length - manual };
 }
 
-/** Frame times over these (ms) are counted: one refresh of a 60 Hz and of a 30 Hz screen. */
-const SLOW_60 = 16.7;
-const SLOW_30 = 33.3;
+/** Render times over these (ms) are counted: one refresh of a 60 Hz and of a 30 Hz screen. */
+const RENDER_LIMITS = [16.7, 33.3];
+/** The same for frame times, half a refresh later: v-sync alone makes them jitter round the refresh. */
+const FRAME_LIMITS = [25, 50];
 /** Render times arrive a few frames late (2 on Vulkan, 5 on OpenGL), so a ride's first ones belong to its loading. */
 const LATE_FRAMES = 8;
 
 /** Spread of a list of times in µs, in ms (null for an empty list); percentiles are the nearest rank. */
-function spread(us) {
+function spread(us, limits) {
   if (!us.length) return null;
   const ms = Float64Array.from(us, (v) => v / 1000).sort();
   const rank = (p) => ms[Math.ceil(p * ms.length) - 1];
   const over = (limit) => ms.reduce((count, v) => count + (v > limit), 0);
-  return { count: ms.length, median: rank(0.5), p95: rank(0.95), p99: rank(0.99), worst: ms.at(-1), over60: over(SLOW_60), over30: over(SLOW_30) };
+  return { count: ms.length, median: rank(0.5), p95: rank(0.95), p99: rank(0.99), worst: ms.at(-1), over: limits.map((limit) => [over(limit), limit]) };
 }
 
 /** Frame, render and GPU times from a format-6 capture's drawn frames (null before v6). */
@@ -285,9 +286,9 @@ export function analyzeFrames(capture) {
     count: frame.length,
     averageFps: frame.length ? frame.length / seconds(frame.length) : null,
     worstAt: seconds(frame.indexOf(max(frame)) + 1),
-    time: spread(frame),
-    cpu: spread(rendered),
-    gpu: spread(measured),
+    time: spread(frame, FRAME_LIMITS),
+    cpu: spread(rendered, RENDER_LIMITS),
+    gpu: spread(measured, RENDER_LIMITS),
   };
 }
 
@@ -319,7 +320,7 @@ function formatRun(r) {
 
 function formatSpread(s, worstNote = "") {
   return `median ${fmt(s.median, 2)} ms, 95% within ${fmt(s.p95, 2)}, 99% within ${fmt(s.p99, 2)}, worst ${fmt(s.worst, 2)}${worstNote}; `
-    + `${s.over60} of ${s.count} over ${SLOW_60} ms, ${s.over30} over ${SLOW_30} ms`;
+    + `${s.over[0][0]} of ${s.count} over ${s.over[0][1]} ms, ${s.over[1][0]} over ${s.over[1][1]} ms`;
 }
 
 function formatFrames(r) {

@@ -460,17 +460,23 @@ function v6Capture(frames, { display = DISPLAY, events = [] } = {}) {
 const line = (r, label) => formatReport(r).split("\n").find((l) => l.startsWith(`${label} `));
 
 test("v6: frame rate and frame times: average, median, percentiles, worst and when, slow frames", () => {
-  // 100 frames: 90 of 5 ms, 6 of 10 ms, 2 of 16.7 ms (the limit itself is not over it), 20 ms, 40 ms (frame 50).
-  const us = [...Array(49).fill(5000), 40000, ...Array(41).fill(5000), ...Array(6).fill(10000), 16700, 16700, 20000];
+  // 100 frames: 90 of 5 ms, 6 of 10 ms, 2 of 25 ms (the limit itself is not over it), 30 ms, 60 ms (frame 50).
+  const us = [...Array(49).fill(5000), 60000, ...Array(41).fill(5000), ...Array(6).fill(10000), 25000, 25000, 30000];
   const r = analyze(v6Capture({ frame_us: us, cpu_us: us.map(() => 1000), gpu_us: us.map(() => 2000) }));
   const total = us.reduce((a, b) => a + b, 0) / 1e6;
   assert.equal(r.frames.count, 100);
   assert.ok(Math.abs(r.frames.averageFps - 100 / total) < 1e-9);
-  assert.deepEqual(r.frames.time, { count: 100, median: 5, p95: 10, p99: 20, worst: 40, over60: 2, over30: 1 });
-  assert.ok(Math.abs(r.frames.worstAt - 0.285) < 1e-9, `the worst frame ends at ${r.frames.worstAt}`);
+  assert.deepEqual(r.frames.time, { count: 100, median: 5, p95: 10, p99: 30, worst: 60, over: [[2, 25], [1, 50]] });
+  assert.ok(Math.abs(r.frames.worstAt - 0.305) < 1e-9, `the worst frame ends at ${r.frames.worstAt}`);
   assert.equal(line(r, "frame rate"), `frame rate         average ${(100 / total).toFixed(1)} fps, median 200.0 fps over 100 frames`);
   assert.equal(line(r, "frame time"),
-    "frame time         median 5.00 ms, 95% within 10.00, 99% within 20.00, worst 40.00 at 0.3 s; 2 of 100 over 16.7 ms, 1 over 33.3 ms");
+    "frame time         median 5.00 ms, 95% within 10.00, 99% within 30.00, worst 60.00 at 0.3 s; 2 of 100 over 25 ms, 1 over 50 ms");
+});
+
+test("v6: v-sync jitter round 60 Hz counts no slow frames, a missed refresh does", () => {
+  const us = [...Array(50).fill(16500), ...Array(49).fill(16900), 33300];
+  const r = analyze(v6Capture({ frame_us: us, cpu_us: us.map(() => 1000), gpu_us: us.map(() => 2000) }));
+  assert.deepEqual(r.frames.time.over, [[1, 25], [0, 50]]);
 });
 
 test("v6: GPU and CPU render times read the same way, without missing readings and the loading frames' late ones", () => {
@@ -478,7 +484,7 @@ test("v6: GPU and CPU render times read the same way, without missing readings a
   const loading = [0, 0, 232000, ...Array(5).fill(1000)];
   const gpu = [...loading, 0, 0, ...Array(93).fill(3000), 8000, 8000, 17000, 34000, 34000];
   const r = analyze(v6Capture({ frame_us: Array(n).fill(6944), cpu_us: [...loading, ...Array(100).fill(1500)], gpu_us: gpu }));
-  assert.deepEqual(r.frames.gpu, { count: 98, median: 3, p95: 8, p99: 34, worst: 34, over60: 3, over30: 2 });
+  assert.deepEqual(r.frames.gpu, { count: 98, median: 3, p95: 8, p99: 34, worst: 34, over: [[3, 16.7], [2, 33.3]] });
   assert.equal(line(r, "GPU time"),
     "GPU time           median 3.00 ms, 95% within 8.00, 99% within 34.00, worst 34.00; 3 of 98 over 16.7 ms, 2 over 33.3 ms");
   assert.equal(line(r, "CPU render time"),
