@@ -312,7 +312,7 @@ const fmt = (v, digits = 3) => (v === null ? "n/a" : v.toFixed(digits));
 
 function formatChoices(r) {
   const rules = r.rules;
-  const nextWave = rules?.wave_limit > 0 ? `a wave at least every ${rules.wave_limit} s` : "each wave waits for the last";
+  const nextWave = rules?.wave_limit > 0 ? `the next wave once cleared or ${rules.wave_limit} s after the last` : "each wave waits for the last";
   return [
     `rules              ${rules ? `${rules.name}: heals ${rules.heals} a clearing, ${nextWave}, bites ${rules.marks_bites ? "" : "not "}marked` : "today's (no choice before format v8)"}`,
     `look               ${r.looks ? r.looks.map(({ t, look }) => `${look} from ${fmt(t, 1)} s`).join(", ") : "today's (no choice before format v7)"}`,
@@ -337,7 +337,7 @@ function formatRun(r) {
     `time to kill       worst ${fmt(kill.worst)} s, best ${fmt(kill.best)} s over ${kill.count} kills (spawn to death)`,
     `damage taken       ${fmt(run.damage.total, 1)} hp over ${run.damage.bites} bites, worst 1 s window ${fmt(run.damage.worstWindow, 1)} hp`,
     `min health         ${fmt(run.minHealth, 1)} of ${fmt(run.maxHealth, 1)} hp`,
-    `tissue lost        ${run.tissueDeaths.length} of ${run.tissueCount}${deaths ? `: ${deaths}` : ""}; ${run.tissueAlive} alive at the end`,
+    `tissue lost        ${run.tissueDeaths.length} ${run.tissueHealed.length ? `times (${run.tissueCount} units)` : `of ${run.tissueCount}`}${deaths ? `: ${deaths}` : ""}; ${run.tissueAlive} alive at the end`,
     ...(run.tissueHealed.length ? [`tissue healed      ${run.tissueHealed.map((h) => `#${h.unit} at ${fmt(h.t, 2)} s`).join(", ")}`] : []),
     `oxygen             min ${fmt(run.oxygen.min, 1)}, final ${fmt(run.oxygen.final, 1)} (of ${run.oxygen.max})`,
     `peak bacteria      ${run.peakBacteria ?? "n/a"} alive at once`,

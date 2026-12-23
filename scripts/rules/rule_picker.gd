@@ -82,23 +82,21 @@ func _choice(name: String) -> Button:
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	button.focus_mode = Control.FOCUS_NONE
 	button.add_theme_font_size_override("font_size", 20)
-	button.toggle_mode = true
-	button.button_pressed = name == RuleSet.chosen
-	for state: String in ["normal", "hover", "pressed", "hover_pressed"]:
-		button.add_theme_stylebox_override(state, _box(state))
+	for state: String in ["normal", "hover", "pressed"]:
+		button.add_theme_stylebox_override(state, _box(state, name == RuleSet.chosen))
 	button.pressed.connect(pick.bind(name))
 	buttons.append(button)
 	return button
 
 
-## The last choice, drawn as pressed, has a yellow edge.
-func _box(state: String) -> StyleBoxFlat:
+## The last choice has a yellow edge.
+func _box(state: String, last: bool) -> StyleBoxFlat:
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.26, 0.26, 0.32) if state.begins_with("hover") else Color(0.14, 0.14, 0.18)
+	box.bg_color = Color(0.26, 0.26, 0.32) if state == "hover" else Color(0.14, 0.14, 0.18)
 	box.set_corner_radius_all(6)
 	box.set_content_margin_all(12.0)
 	box.set_border_width_all(2)
-	box.border_color = BiteMarks.COLOR if state.ends_with("pressed") else box.bg_color
+	box.border_color = BiteMarks.COLOR if last else box.bg_color
 	return box
 
 

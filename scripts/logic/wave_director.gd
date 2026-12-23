@@ -51,7 +51,8 @@ func enemies_remaining_to_spawn() -> int:
 	return enemies_in_wave(wave_number) - _spawned
 
 
-## s to the next wave: until the clearing is over, or while bacteria live, at the latest. Only with a wave_limit.
+## s to the next wave: what is left of the pause after a clearing, or of the wave_limit while bacteria live.
+## Means nothing without a wave_limit.
 func next_wave_in() -> float:
 	return maxf(_timer if state == State.INTERMISSION else wave_limit - _since_start, 0.0)
 

@@ -22,6 +22,12 @@ func _press(key: Key) -> void:
 	get_viewport().push_input(event)
 
 
+## Which buttons are drawn with the last choice's yellow edge.
+func _edged(shown: RulePicker) -> Array:
+	return shown.buttons.map(func(b: Button) -> bool:
+		return (b.get_theme_stylebox(["normal", "pressed", "hover", "disabled", "hover_pressed"][b.get_draw_mode()]) as StyleBoxFlat).border_color == BiteMarks.COLOR)
+
+
 func _wait_out_the_delay() -> void:
 	picker._process(RulePicker.DELAY)
 
@@ -58,11 +64,32 @@ func test_a_press_left_over_from_the_last_run_picks_nothing() -> void:
 	assert_signal_not_emitted(picker, "picked")
 
 
+func test_a_click_too_early_moves_no_edge() -> void:
+	var window := SubViewport.new()
+	window.size = Vector2i(1152, 648)
+	add_child_autofree(window)
+	var shown := RulePicker.new()
+	window.add_child(shown)
+	await wait_process_frames(2)
+	shown._shown_for = -100.0  # far past the frames a wait may take
+	var clicks := [0]
+	shown.buttons[1].pressed.connect(func() -> void: clicks[0] += 1)
+	for down: bool in [true, false]:
+		var click := InputEventMouseButton.new()
+		click.button_index = MOUSE_BUTTON_LEFT
+		click.position = shown.buttons[1].get_global_rect().get_center()
+		click.pressed = down
+		window.push_input(click)
+	assert_eq(clicks[0], 1, "the click reached the button")
+	assert_eq(RuleSet.chosen, "now")
+	assert_eq(_edged(shown), [true, false, false])
+
+
 func test_enter_plays_the_same_as_last_time_and_that_one_is_marked() -> void:
 	RuleSet.chosen = "heal"
 	var again := RulePicker.new()
 	add_child_autofree(again)
-	assert_eq(again.buttons.map(func(b: Button) -> bool: return b.button_pressed), [false, true, false])
+	assert_eq(_edged(again), [false, true, false])
 	watch_signals(again)
 	again._process(RulePicker.DELAY)
 	_press(KEY_ENTER)

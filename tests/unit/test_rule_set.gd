@@ -7,7 +7,12 @@ func after_each() -> void:
 
 
 func test_todays_rules_are_the_default_and_change_nothing() -> void:
-	assert_eq(RuleSet.chosen, "now")
+	# A fresh copy of the script: other tests have set the shared one.
+	var fresh := GDScript.new()
+	fresh.source_code = FileAccess.get_file_as_string("res://scripts/logic/rule_set.gd").replace("class_name RuleSet\n", "")
+	assert_eq(fresh.reload(), OK)
+	assert_eq(fresh.get("chosen"), "now")
+	RuleSet.chosen = RuleSet.TODAY
 	var today := RuleSet.current()
 	assert_eq([today.name, today.heals, today.wave_limit, today.marks_bites], ["now", 0, 0.0, false])
 

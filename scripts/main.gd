@@ -207,6 +207,8 @@ func _on_player_died() -> void:
 
 
 func _on_wave_cleared() -> void:
+	if run_state.is_ended():
+		return  # a shot still in flight at the end killed the last one
 	for i in rules.heals:
 		var healed := tissue_field.heal_worst()
 		if healed >= 0:

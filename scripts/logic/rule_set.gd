@@ -4,7 +4,7 @@ extends RefCounted
 ## restart. Whoever starts a run without asking (main.tscn on its own) plays today's.
 
 ## heals: units of tissue that come back to full when the last living bacterium of a wave dies.
-## wave_limit: s from a wave's start to the next one's, however many bacteria are left; 0 waits for the last.
+## wave_limit: s from a wave's start to the next one's while some of its bacteria are left; 0 waits for the last.
 ## marks_bites: whether the screen shows which tissue is being bitten.
 const TODAY := "now"
 const SETS := {
@@ -14,7 +14,7 @@ const SETS := {
 	"heal": {
 		"title": "Healing", "heals": 2, "wave_limit": 75.0, "marks_bites": false,
 		"words": "Kill every bacterium and the {heals} worst-hurt tissue units heal, dead ones first.\n" +
-			"The next wave comes then, or {wave_limit} seconds after the last one began, even if some are left."},
+			"The next wave comes soon after, or {wave_limit} seconds after the last one began if some are left."},
 	"mark": {
 		"title": "Healing, and bites shown", "heals": 2, "wave_limit": 75.0, "marks_bites": true,
 		"words": "The same as 2.\nYellow marks also show which tissue is being bitten, and which way to turn to it."}}

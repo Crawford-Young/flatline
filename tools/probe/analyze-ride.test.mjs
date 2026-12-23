@@ -286,6 +286,8 @@ test("tissue deaths with their times and tissue alive at the end", () => {
   assert.equal(r.run.tissueAlive, 10);
   assert.match(formatReport(r), /tissue lost\s+2 of 12: #4 at 3\.25 s, #7 at 6\.50 s; 10 alive at the end/);
   assert.match(formatReport(analyze(runCapture(10))), /tissue lost\s+0 of 12; 12 alive at the end/);
+  const again = analyze(runCapture(10, [events[0], { t: 4, type: "tissue_healed", unit: 4 }, { ...events[0], t: 9 }]));
+  assert.match(formatReport(again), /tissue lost\s+2 times \(12 units\): #4 at 3\.25 s, #4 at 9\.00 s; /, "a healed unit can die again");
 });
 
 test("oxygen minimum and final level, and peak live bacteria", () => {
@@ -511,7 +513,7 @@ test("v8: the rules and looks played, and what healed; older files say there was
   assert.equal(line(analyze(runCapture(10)), "tissue healed"), undefined);
   cap.header.version = 8;
   cap.header.rules = { name: "mark", heals: 2, wave_limit: 75, marks_bites: true };
-  assert.equal(line(analyze(cap), "rules"), "rules              mark: heals 2 a clearing, a wave at least every 75 s, bites marked");
+  assert.equal(line(analyze(cap), "rules"), "rules              mark: heals 2 a clearing, the next wave once cleared or 75 s after the last, bites marked");
   assert.equal(line(analyze(cap), "look"), "look               a from 0.0 s, b from 41.5 s");
   assert.equal(line(analyze(cap), "tissue healed"), "tissue healed      #3 at 40.00 s");
   cap.header.rules = { name: "now", heals: 0, wave_limit: 0, marks_bites: false };

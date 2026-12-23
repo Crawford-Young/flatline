@@ -201,8 +201,11 @@ func _check_end() -> void:
 func _check_waves(living: Array[Bacterium]) -> void:
 	var waves: WaveDirector = _main.wave_director
 	if _main.wave_number() != wave:
-		# This tick's first spawn already belongs to the new wave. Bacteria of the last one may still live.
+		# This tick's first spawn already belongs to the new wave. Only a timed one starts with others alive.
 		var last := _wave_spawns - _tick_spawns
+		if _main.rules.name == RuleSet.TODAY:
+			_expect(living.size() == _tick_spawns, "wave start", "wave %d started with %d bacteria of the last one alive" % [
+				_main.wave_number(), living.size() - _tick_spawns])
 		if wave > 0:
 			_expect(last == waves.enemies_in_wave(wave), "wave size", "wave %d had %d bacteria, not %d" % [
 				wave, last, waves.enemies_in_wave(wave)])

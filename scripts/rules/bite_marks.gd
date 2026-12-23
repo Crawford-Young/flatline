@@ -7,7 +7,7 @@ const COLOR := Color(1.0, 0.88, 0.1)
 const OUTLINE := Color(0.0, 0.0, 0.0, 0.85)
 const RING_RADIUS := 1.9  ## m round the unit's middle: its dome is 1.3
 const RING_MIN := 20.0  ## px, for one far away
-const ARROW_REACH := 0.36  ## of the window's height, from its middle: clear of the crosshair and of the HUD's corner
+const ARROW_REACH := 0.36  ## of the window's height, from its middle: clear of the crosshair, and at 16:9 of the HUD's corner
 const ARROW_SIZE := 16.0  ## px
 const EDGE := 24.0  ## px; a unit nearer the window's edge than this gets an arrow
 

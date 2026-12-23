@@ -75,6 +75,14 @@ func test_clearing_a_wave_heals_the_worst_hurt_and_shows_it() -> void:
 			assert_eq(_tissue(unit).get_node("Visual").scale, alive, "it stands up again")
 
 
+func test_nothing_heals_after_the_run_has_ended() -> void:
+	_play("heal")
+	_hurt_tissue()
+	main.run_state.end(RunState.EndReason.HYPOXIA)
+	_clear_a_wave()
+	assert_eq(healed, [] as Array[int])
+
+
 func test_a_clearing_with_no_tissue_hurt_heals_nothing() -> void:
 	_play("heal")
 	_clear_a_wave()
@@ -133,6 +141,15 @@ func test_a_bitten_unit_out_of_view_gets_an_arrow_on_its_side() -> void:
 		assert_false(mark.has("ring"))
 		assert_almost_eq(mark.turn, Vector2(signf(turn), 0.0), Vector2.ONE * 0.01, "turned left, it lies to the right")
 		assert_almost_eq(mark.at, Vector2(WINDOW) / 2.0 + mark.turn * BiteMarks.ARROW_REACH * WINDOW.y, Vector2.ONE)
+
+
+func test_an_arrow_points_down_to_what_lies_below() -> void:
+	_play("mark")
+	for turn: float in [100.0, -100.0]:
+		var camera := _look_at(_tissue(3).global_position)
+		camera.rotate_object_local(Vector3.RIGHT, deg_to_rad(turn))
+		_tissue(3).apply_damage(10.0)
+		assert_almost_eq(_marks().marks()[0].turn, Vector2(0.0, signf(turn)), Vector2.ONE * 0.01, "turned up, it lies below")
 
 
 func test_a_mark_goes_when_the_biting_stops_or_the_unit_dies() -> void:
