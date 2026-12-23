@@ -68,8 +68,24 @@ func test_restart_is_the_only_button() -> void:
 	assert_eq(screen.find_children("*", "BaseButton", true, false).size(), 1, "Restart only, no Quit")
 
 
+func test_a_press_left_over_from_the_run_does_not_restart() -> void:
+	screen._process(EndScreen.RESTART_DELAY)  # time before the end does not count
+	screen.show_end(RunState.EndReason.HYPOXIA, 5.0)
+	watch_signals(screen)
+	_press_r()
+	_button().pressed.emit()
+	screen._process(EndScreen.RESTART_DELAY * 0.9)
+	_press_r()
+	_button().pressed.emit()
+	assert_signal_not_emitted(screen, "restart_requested")
+	screen._process(EndScreen.RESTART_DELAY * 0.2)
+	_press_r()
+	assert_signal_emit_count(screen, "restart_requested", 1, "a new press after that does")
+
+
 func test_the_button_asks_for_a_restart_once() -> void:
 	screen.show_end(RunState.EndReason.PLAYER_DEAD, 5.0)
+	screen._process(EndScreen.RESTART_DELAY)
 	watch_signals(screen)
 	_button().pressed.emit()
 	_button().pressed.emit()
@@ -78,6 +94,7 @@ func test_the_button_asks_for_a_restart_once() -> void:
 
 func test_r_asks_for_a_restart_once_the_run_is_over() -> void:
 	screen.show_end(RunState.EndReason.HYPOXIA, 5.0)
+	screen._process(EndScreen.RESTART_DELAY)
 	watch_signals(screen)
 	_press_r()
 	_press_r()
