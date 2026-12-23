@@ -15,7 +15,7 @@ env:
   # A CI run on a different patch release is not the gate the local runs were.
   GODOT_VERSION: 4.7.1
   # Floor for the GUT suite-size guard below. BUMP THIS when adding a test script.
-  EXPECTED_SCRIPTS: 39
+  EXPECTED_SCRIPTS: 40
 
 jobs:
   test:
@@ -148,16 +148,16 @@ jobs:
       - name: Install just
         uses: extractions/setup-just@v4
 
-      - name: Cache Godot binary and Windows export template
+      - name: Cache Godot binary and export templates
         id: godot-cache
         uses: actions/cache@v4
         with:
           path: |
             ~/godot
             ~/.local/share/godot/export_templates/${{ env.GODOT_VERSION }}.stable
-          key: godot-${{ env.GODOT_VERSION }}-linux-windows-template
+          key: godot-${{ env.GODOT_VERSION }}-export-templates-windows-linux
 
-      - name: Download Godot ${{ env.GODOT_VERSION }} and the Windows export template
+      - name: Download Godot ${{ env.GODOT_VERSION }} and the export templates
         if: steps.godot-cache.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
@@ -171,7 +171,7 @@ jobs:
           chmod +x ~/godot/godot
           curl -fsSL -o /tmp/templates.tpz "$BASE/Godot_v${GODOT_VERSION}-stable_export_templates.tpz"
           unzip -qj /tmp/templates.tpz templates/version.txt \
-            'templates/windows_release_x86_64*.exe' -d "$TEMPLATES"
+            templates/linux_release.x86_64 'templates/windows_release_x86_64*.exe' -d "$TEMPLATES"
 
       - name: Import assets
         run: |
@@ -208,6 +208,16 @@ jobs:
           fi
           grep -q "RIDE_PROBE: wrote" boot.txt
           rm boot.txt
+
+      - name: Install a software renderer
+        # Headless nothing is drawn, so frame times need a window: a virtual one, on Forward+ like the Windows build.
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb mesa-vulkan-drivers
+
+      - name: Ride in an exported build (Linux), then analyze it
+        run: just test-export
 
       - name: Upload the build
         uses: actions/upload-artifact@v7

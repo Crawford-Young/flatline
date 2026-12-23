@@ -47,3 +47,25 @@ export-windows:
     mkdir -p build/windows
     touch build/.gdignore
     "{{godot}}" --headless --path . --export-release "Windows" build/windows/Flatline.exe
+
+# the exported game itself, not the editor: a Linux build with the same ride probe plays the scripted ride in a
+# window (needs xvfb and the Linux export template); fails unless its capture analyzes and holds frame times
+[linux]
+test-export:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    rm -rf build/linux
+    mkdir -p build/linux
+    touch build/.gdignore
+    "{{godot}}" --headless --path . --export-release "Linux" build/linux/Flatline.x86_64
+    export XDG_DATA_HOME="$PWD/build/linux/data"
+    timeout 180 xvfb-run -a build/linux/Flatline.x86_64 --resolution 320x180 --audio-driver Dummy -- --scripted 2>&1 | tee build/linux/ride.txt
+    if grep -q "ERROR:" build/linux/ride.txt; then
+        echo "test-export: the exported game reported errors" >&2
+        exit 1
+    fi
+    node tools/probe/analyze-ride.mjs "$XDG_DATA_HOME"/godot/app_userdata/Flatline/captures/ride_*.json | tee build/linux/report.txt
+    if ! grep -Eq "^frame time +median" build/linux/report.txt; then
+        echo "test-export: the capture holds no frame times" >&2
+        exit 1
+    fi

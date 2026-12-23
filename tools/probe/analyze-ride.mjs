@@ -182,6 +182,7 @@ export function analyze(capture) {
     reloads: analyzeReloads(capture),
     version: header.version ?? 1,
     run: analyzeRun(capture),
+    frames: analyzeFrames(capture),
   };
 }
 
@@ -256,6 +257,40 @@ export function analyzeReloads(capture) {
   return { count: reloads.length, manual, automatic: reloads.length - manual };
 }
 
+/** Frame times over these (ms) are counted: one refresh of a 60 Hz and of a 30 Hz screen. */
+const SLOW_60 = 16.7;
+const SLOW_30 = 33.3;
+/** Render times arrive a few frames late (2 on Vulkan, 5 on OpenGL), so a ride's first ones belong to its loading. */
+const LATE_FRAMES = 8;
+
+/** Spread of a list of times in µs, in ms (null for an empty list); percentiles are the nearest rank. */
+function spread(us) {
+  if (!us.length) return null;
+  const ms = Float64Array.from(us, (v) => v / 1000).sort();
+  const rank = (p) => ms[Math.ceil(p * ms.length) - 1];
+  const over = (limit) => ms.reduce((count, v) => count + (v > limit), 0);
+  return { count: ms.length, median: rank(0.5), p95: rank(0.95), p99: rank(0.99), worst: ms.at(-1), over60: over(SLOW_60), over30: over(SLOW_30) };
+}
+
+/** Frame, render and GPU times from a format-6 capture's drawn frames (null before v6). */
+export function analyzeFrames(capture) {
+  if ((capture.header.version ?? 1) < 6) return null;
+  const { frame_us: frame, cpu_us: cpu, gpu_us: gpu } = capture.frames;
+  const measured = gpu.slice(LATE_FRAMES).filter((us) => us > 0);
+  const rendered = cpu.slice(LATE_FRAMES);
+  const seconds = (count) => frame.slice(0, count).reduce((a, b) => a + b, 0) / 1e6;
+  return {
+    display: capture.header.display,
+    resizes: capture.events.filter((e) => e.type === "window").map((e) => ({ t: e.t, size: e.size })),
+    count: frame.length,
+    averageFps: frame.length ? frame.length / seconds(frame.length) : null,
+    worstAt: seconds(frame.indexOf(max(frame)) + 1),
+    time: spread(frame),
+    cpu: spread(rendered),
+    gpu: spread(measured),
+  };
+}
+
 const fmt = (v, digits = 3) => (v === null ? "n/a" : v.toFixed(digits));
 
 function formatRun(r) {
@@ -279,6 +314,28 @@ function formatRun(r) {
     `tissue lost        ${run.tissueDeaths.length} of ${run.tissueCount}${deaths ? `: ${deaths}` : ""}; ${run.tissueAlive} alive at the end`,
     `oxygen             min ${fmt(run.oxygen.min, 1)}, final ${fmt(run.oxygen.final, 1)} (of ${run.oxygen.max})`,
     `peak bacteria      ${run.peakBacteria ?? "n/a"} alive at once`,
+  ];
+}
+
+function formatSpread(s, worstNote = "") {
+  return `median ${fmt(s.median, 2)} ms, 95% within ${fmt(s.p95, 2)}, 99% within ${fmt(s.p99, 2)}, worst ${fmt(s.worst, 2)}${worstNote}; `
+    + `${s.over60} of ${s.count} over ${SLOW_60} ms, ${s.over30} over ${SLOW_30} ms`;
+}
+
+function formatFrames(r) {
+  const f = r.frames;
+  if (!f) return ["frame times        none (no frame data before format v6)", "GPU times          none"];
+  const { adapter, renderer, window, refresh_hz: refresh, vsync } = f.display;
+  const sizes = [window.join("x"), ...f.resizes.map((e) => `${e.size.join("x")} from ${fmt(e.t, 2)} s`)].join(", ");
+  const display = `display            ${adapter || "unknown card"}, ${renderer}, window ${sizes}, `
+    + `screen ${refresh > 0 ? `${+refresh.toFixed(2)} Hz` : "rate unknown"}, v-sync ${vsync}`;
+  if (!f.count) return [display, "frame times        none (no frame was drawn, as in a headless ride)", "GPU times          none"];
+  return [
+    display,
+    `frame rate         average ${fmt(f.averageFps, 1)} fps, median ${fmt(1000 / f.time.median, 1)} fps over ${f.count} frames`,
+    `frame time         ${formatSpread(f.time, ` at ${fmt(f.worstAt, 1)} s`)}`,
+    `GPU time           ${f.gpu ? formatSpread(f.gpu) : "none (the renderer gave no GPU times)"}`,
+    `CPU render time    ${f.cpu ? formatSpread(f.cpu) : "none"}`,
   ];
 }
 
@@ -308,6 +365,7 @@ export function formatReport(r) {
     `dash exit speed    lowest ${fmt(d.exitLowest)}, highest ${fmt(d.exitHighest)} m/s (first tick after each dash)`,
     `shots fired        ${r.shots}`,
     `reloads            ${r.reloads ? `${r.reloads.count} (${r.reloads.manual} manual, ${r.reloads.automatic} automatic)` : "n/a (no reload data before format v5)"}`,
+    ...formatFrames(r),
     ...formatRun(r),
   ].join("\n");
 }
