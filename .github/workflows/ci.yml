@@ -65,7 +65,7 @@ jobs:
         # .godot/ cache the test run reads.
         run: just import
 
-      - name: Ride analyzer tests
+      - name: Ride analyzer and autoplay table tests
         run: just test-probe
 
       - name: Unit tests (GUT)
@@ -122,6 +122,12 @@ jobs:
           set -euo pipefail
           just test-run 2>&1 | tee runs.txt
 
+      - name: One autoplay run
+        # Keeps the difficulty bot working. How well it does never fails this.
+        run: |
+          set -euo pipefail
+          just autoplay 1 sharp 2>&1 | tee autoplay.txt
+
       - name: Upload run output
         uses: actions/upload-artifact@v7
         if: failure()
@@ -131,6 +137,7 @@ jobs:
             gut-output.txt
             launch.txt
             runs.txt
+            autoplay.txt
           retention-days: 7
 
   windows-build:
