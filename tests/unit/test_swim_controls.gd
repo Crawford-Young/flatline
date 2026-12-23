@@ -122,3 +122,22 @@ func test_point_blank_shot_never_starts_behind_the_view() -> void:
 	var view := Vector3(0.5, 0.8, 2.6)
 	var origin := SwimControls.shot_origin(Vector3(0.3, 0.4, -1.0), view + Vector3(0, 0, -0.1), view, Vector3(0, 0, -1))
 	assert_almost_eq(origin, view, Vector3.ONE * EPS)
+
+
+func test_shot_from_a_muzzle_behind_a_wall_starts_level_with_it_on_the_view_ray() -> void:
+	var muzzle := Vector3(0.3, 0.4, -1.0)
+	var target := Vector3(0.5, 0.8, -9.0)
+	var origin := SwimControls.shot_origin(muzzle, target, Vector3(0.5, 0.8, 2.6), Vector3(0, 0, -2), true)
+	assert_almost_eq(origin, Vector3(0.5, 0.8, -1.0), Vector3.ONE * EPS)
+
+
+func test_shot_from_a_muzzle_behind_both_a_wall_and_the_view_starts_at_the_view() -> void:
+	var view := Vector3(0.5, 0.8, -1.4)
+	var origin := SwimControls.shot_origin(Vector3(0.3, 0.4, -1.0), Vector3(0.5, 0.8, -9.0), view, Vector3(0, 0, -1), true)
+	assert_almost_eq(origin, view, Vector3.ONE * EPS)
+
+
+func test_a_wall_before_the_muzzle_leaves_a_point_blank_shot_as_it_is() -> void:
+	var target := Vector3(0.5, 0.8, -0.6)
+	var origin := SwimControls.shot_origin(Vector3(0.3, 0.4, -1.0), target, Vector3(0.5, 0.8, 2.6), Vector3(0, 0, -1), true)
+	assert_almost_eq(origin, target + Vector3(0, 0, SwimControls.CONTACT_GAP), Vector3.ONE * EPS)

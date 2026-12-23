@@ -12,6 +12,7 @@ signal died
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
 const MAX_HEALTH := 100.0  ## hit points
+const SHOT_WALLS := 1 | 1 << 3  ## the arena, as bodies meet it and as rays do
 
 var health := Health.new(MAX_HEALTH)
 var swim := SwimMotion.new()
@@ -30,6 +31,7 @@ var _trigger_spent := false  ## the held press took the cursor back, so it must 
 
 @onready var _rig: CameraRig = $CameraPivot
 @onready var _model: PlayerModel = $Body
+@onready var _shoulder: Node3D = $Body/WeaponArm
 @onready var _hit_marker: HitMarker = $Hud/HitMarker
 
 
@@ -125,7 +127,8 @@ func _use_weapon(delta: float) -> void:
 func _fire() -> void:
 	aim_point = _rig.crosshair_point()  # enemies have moved since the last frame
 	var view_forward := _rig.view_forward()
-	var origin := SwimControls.shot_origin(_model.muzzle_position(), aim_point, _rig.view_origin(), view_forward)
+	var origin := SwimControls.shot_origin(_model.muzzle_position(), aim_point, _rig.view_origin(), view_forward,
+		_muzzle_is_behind_wall())
 	var direction := SwimControls.arm_direction(origin, aim_point, view_forward)
 	var shot: Projectile = PROJECTILE.instantiate()
 	shot.setup(origin, direction, weapon.projectile_speed, weapon.damage, get_rid())
@@ -134,6 +137,18 @@ func _fire() -> void:
 	_model.show_shot()
 	_rig.kick()
 	fired.emit(origin, direction)
+
+
+## Whether a wall cuts the way out to the muzzle: from the body's centre, which is always in open water, to the
+## shoulder, and along the arm.
+func _muzzle_is_behind_wall() -> bool:
+	return _wall_between(_model.global_position, _shoulder.global_position) \
+		or _wall_between(_shoulder.global_position, _model.muzzle_position())
+
+
+func _wall_between(from: Vector3, to: Vector3) -> bool:
+	var query := PhysicsRayQueryParameters3D.create(from, to, SHOT_WALLS)
+	return not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
 
 
 func _on_shot_damaged(_collider: Object, _amount: float) -> void:
