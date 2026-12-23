@@ -18,13 +18,18 @@ ride-scripted:
 analyze file="":
     node tools/probe/analyze-ride.mjs {{quote(file)}}
 
-# analyzer unit tests (node, no deps)
+# unit tests of the ride analyzer and the autoplay table (node, no deps)
 test-probe:
-    node --test tools/probe/analyze-ride.test.mjs
+    node --test tools/probe/analyze-ride.test.mjs tools/run_check/autoplay-table.test.mjs
 
 # whole runs played by a bot: each ending and a restart after it; `just test-run defend:7` for others
 test-run *runs:
     node tools/run_check/run-check.mjs "{{godot}}" {{runs}}
+
+# how hard a run is: bots of a stated skill play whole runs headless, and a table says how they did; it changes and
+# saves nothing. `just autoplay 20 sharp sloppy`: seeds 1 to 20 for each of those players
+autoplay seeds="5" *players:
+    node tools/run_check/autoplay.mjs "{{godot}}" {{seeds}} {{players}}
 
 # open the editor
 edit:

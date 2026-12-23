@@ -89,8 +89,9 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just ride-scripted` | A headless ride on fixed inputs, to prove the recorder and analyzer |
 | `just edit` | Open the editor |
 | `just test` | Unit tests (GUT, headless) |
-| `just test-probe` | Analyzer tests (node) |
+| `just test-probe` | Tests of the ride analyzer and the autoplay table (node) |
 | `just test-run` | A bot plays whole runs headless: one to each ending, one defended, with a restart after each; fails on any engine error or broken rule |
+| `just autoplay` | How hard a run is: bots with a stated reaction time and aim play whole runs headless, and a table says how long they lasted and what ended them. `just autoplay 20 sharp` plays seeds 1 to 20 of one player; the players are in `tools/run_check/skill_bot.gd` |
 | `just import` | Import assets; run it after adding or changing one |
 | `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
