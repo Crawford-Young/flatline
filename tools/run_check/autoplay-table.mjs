@@ -20,6 +20,9 @@ export function spread(numbers, digits = 0) {
   return low === high ? middle : `${middle} (${low}–${high})`;
 }
 
+/** Whether a script has failed, which can leave a run that never ends. */
+export const isFatal = (output) => /^SCRIPT ERROR:/m.test(output);
+
 /** What went wrong in one run, apart from how it was played. */
 export function problemsIn(name, run, output, status) {
   const problems = [];
@@ -43,11 +46,12 @@ export function table(runs, players) {
     ),
     'Bites on tissue, by what the player was doing about that bacterium.',
     rows(
-      ['player', 'bites a run', 'had not noticed it', 'was fighting it', 'was busy with another'],
+      ['player', 'bites a run', 'had never noticed it', 'had lost sight of it', 'was fighting it', 'was busy with another'],
       groups.map(([player, own]) => [player, ...bites(own)]),
     ),
     'Oxygen lost, by how many units of tissue were dead at the time.',
     rows(['player', ...DEAD.map(([name]) => name)], groups.map(([player, own]) => [player, ...drain(own)])),
+    'Once no tissue is left, a wave has only the player to go for: its clearing time says nothing about how hard it is.',
     ...groups.map(([player, own]) => `Waves, ${player}.\n\n${waves(own)}`),
   ].join('\n\n');
 }
@@ -78,7 +82,7 @@ function overall(own) {
 }
 
 function bites(own) {
-  const counts = ['unnoticed_bites', 'target_bites', 'other_bites'].map((key) => sum(own.map((run) => run[key])));
+  const counts = ['unnoticed_bites', 'forgotten_bites', 'target_bites', 'other_bites'].map((key) => sum(own.map((run) => run[key])));
   return [(sum(counts) / own.length).toFixed(0), ...counts.map((count) => percent(count, sum(counts)))];
 }
 
@@ -92,7 +96,7 @@ function drain(own) {
 function waves(own) {
   const last = Math.max(...own.map((run) => run.waves.length));
   return rows(
-    ['wave', 'bacteria', 'reached', 'cleared', 'time to clear, s', 'most alive at once', 'bites on tissue', 'units lost', 'oxygen at its start'],
+    ['wave', 'bacteria', 'reached', 'cleared', 'time to clear, s', 'most alive at once', 'tissue units at its start', 'units lost', 'bites on tissue', 'oxygen at its start'],
     Array.from({ length: last }, (_, i) => {
       const reached = own.map((run) => run.waves[i]).filter(Boolean);
       const cleared = reached.filter((wave) => wave.cleared >= 0);
@@ -104,8 +108,9 @@ function waves(own) {
         cleared.length,
         spread(cleared.map((wave) => wave.cleared)),
         of('peak'),
-        of('tissue_bites'),
+        of('alive'),
         of('units_lost'),
+        of('tissue_bites'),
         of('oxygen'),
       ];
     }),

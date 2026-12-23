@@ -3,13 +3,13 @@
 // Usage: node autoplay.mjs <godot> [seeds] [player ...]
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { problemsIn, table } from './autoplay-table.mjs';
+import { isFatal, problemsIn, table } from './autoplay-table.mjs';
 
 const PLAYERS = ['sharp', 'middling', 'sloppy', 'circler', 'perfect'];
 const TIMEOUT_MS = 900_000;
 
 const [godot = 'godot', seeds = '5', ...names] = process.argv.slice(2);
-const players = names.length > 0 ? names : PLAYERS;
+const players = names.length > 0 ? [...new Set(names)] : PLAYERS;
 const unknown = players.filter((name) => !PLAYERS.includes(name));
 if (!/^[1-9]\d*$/.test(seeds) || unknown.length > 0) {
   console.error(`autoplay: usage: just autoplay [seeds] [${PLAYERS.join('|')} ...]`);
@@ -35,12 +35,22 @@ async function work() {
 function play(name) {
   return new Promise((resolve) => {
     const args = ['--headless', '--fixed-fps', '60', '--path', '.', '-s', 'tools/run_check/autoplay.gd', '--', name];
-    const child = spawn(godot, args, { timeout: TIMEOUT_MS });
+    const child = spawn(godot, args);
+    // Not spawn's own timeout, which keeps node waiting when godot could not be started.
+    const timer = setTimeout(() => child.kill(), TIMEOUT_MS);
     let output = '';
-    child.stdout.on('data', (data) => (output += data));
-    child.stderr.on('data', (data) => (output += data));
-    child.on('error', (error) => resolve({ output, status: error.message }));
-    child.on('close', (code, signal) => resolve({ output, status: code ?? signal }));
+    const read = (data) => {
+      output += data;
+      if (isFatal(output)) child.kill(); // the bot may have stopped, and the run would never end
+    };
+    const end = (status) => {
+      clearTimeout(timer);
+      resolve({ output, status });
+    };
+    child.stdout.on('data', read);
+    child.stderr.on('data', read);
+    child.on('error', (error) => end(error.message));
+    child.on('close', (code, signal) => end(code ?? signal));
   });
 }
 
