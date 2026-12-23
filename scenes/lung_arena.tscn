@@ -166,6 +166,10 @@ radial_segments = 20
 rings = 10
 material = SubResource("Material_cover")
 
+[node name="Shell" type="StaticBody3D" parent="."]
+collision_layer = 8
+collision_mask = 0
+
 [node name="Motes" type="MultiMeshInstance3D" parent="."]
 cast_shadow = 0
 multimesh = SubResource("MultiMesh_motes")

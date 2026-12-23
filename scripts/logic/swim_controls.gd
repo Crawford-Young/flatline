@@ -38,9 +38,14 @@ static func arm_direction(origin: Vector3, target: Vector3, view_forward: Vector
 	return view_forward.normalized()
 
 
-## Where a shot starts. The muzzle, unless the target is too close for it to aim there (it may already be
-## past the target): then CONTACT_GAP short of the target on the crosshair ray, which the view sees is clear.
-static func shot_origin(muzzle: Vector3, target: Vector3, view_origin: Vector3, view_forward: Vector3) -> Vector3:
-	if can_aim(muzzle, target, view_forward):
-		return muzzle
-	return target - view_forward.normalized() * minf(CONTACT_GAP, view_origin.distance_to(target))
+## Where a shot starts. The muzzle, unless it is no use there; then on the crosshair ray, which the view sees
+## is clear. If the target is too close for the muzzle to aim at (it may already be past it): CONTACT_GAP short
+## of the target. If the muzzle is `behind_wall`, poked into it or through: level with the muzzle.
+static func shot_origin(muzzle: Vector3, target: Vector3, view_origin: Vector3, view_forward: Vector3,
+		behind_wall := false) -> Vector3:
+	var forward := view_forward.normalized()
+	if not can_aim(muzzle, target, view_forward):
+		return target - forward * minf(CONTACT_GAP, view_origin.distance_to(target))
+	if behind_wall:
+		return view_origin + forward * maxf((muzzle - view_origin).dot(forward), 0.0)
+	return muzzle

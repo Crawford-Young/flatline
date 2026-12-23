@@ -402,6 +402,82 @@ func test_a_shot_at_a_wall_in_front_of_the_muzzle_tip_starts_on_the_near_side() 
 	assert_lt(params[1].z, 0.0, "and the shot flies into the wall")
 
 
+func test_a_shot_past_the_wall_the_muzzle_pokes_into_starts_on_the_crosshair_line_and_lands() -> void:
+	# A ledge just under the crosshair line. It is two solids, one behind the other, as the arena's walls
+	# are: a shot starting inside the first gets out of that one, and stops at the second.
+	for layer: int in [1, 1 << 3]:
+		var ledge: Array[StaticBody3D] = [
+			_box(Vector3(4, 4, 0.6), Vector3(0, -1.4, -0.9), layer), _box(Vector3(4, 4, 6), Vector3(0, -1.4, -4.2), layer)]
+		var target := _still_bacterium(Vector3(0.55, 0.8, -12))
+		await wait_physics_frames(3)
+		_ticks(30)  # the fire interval, and the arm comes round
+		var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+		assert_between(muzzle.global_position.z, -1.2, -0.6, "the muzzle is inside the first solid")
+		var shot := await _shoot()
+		var eye := rig.view_origin()
+		assert_almost_eq(shot[0], Vector3(eye.x, eye.y, muzzle.global_position.z), Vector3.ONE * 0.001, "level with the muzzle")
+		assert_almost_eq(shot[1], rig.view_forward(), Vector3.ONE * 0.001)
+		assert_eq(target.health.current, Bacterium.MAX_HEALTH - player.weapon.damage, "layer %d" % layer)
+		target.free()
+		for solid in ledge:
+			solid.free()
+
+
+func test_a_wall_between_the_body_and_the_shoulder_also_counts() -> void:
+	player.collision_mask = 0  # or the capsule, wider than the shoulder, is pushed clear of it
+	_box(Vector3(0.02, 4, 4), Vector3(0.2, 0, 0), 1)
+	var target := _still_bacterium(Vector3(0, 0.8, -12))
+	await wait_physics_frames(3)
+	_ticks(1)
+	target.position = rig.view_origin() + rig.view_forward() * 14.0
+	await wait_physics_frames(2)
+	assert_lt(rig.view_origin().x, 0.2, "the view stays on the body's side of the wall")
+	assert_gt((player.get_node("Body/WeaponArm") as Node3D).global_position.x, 0.21, "the arm does not")
+	var shot := await _shoot()
+	assert_almost_eq(shot[0].x, rig.view_origin().x, 0.001)
+	assert_eq(target.health.current, Bacterium.MAX_HEALTH - player.weapon.damage)
+
+
+func test_only_a_wall_moves_the_start_of_a_shot() -> void:
+	# A wall the arm reaches round without touching, and a bacterium against the arm.
+	player.collision_mask = 0
+	_box(Vector3(0.1, 0.1, 0.1), Vector3(0.12, 0.17, -0.35), 1)
+	_still_bacterium(Vector3(0.45, 0.1, -0.5))
+	await wait_physics_frames(3)
+	_ticks(1)
+	var muzzle: Marker3D = player.get_node("Body/WeaponArm/Muzzle")
+	var space := player.get_world_3d().direct_space_state
+	var straight := PhysicsRayQueryParameters3D.create(player.global_position, muzzle.global_position, 1)
+	assert_false(space.intersect_ray(straight).is_empty(), "the wall is between the body and the muzzle")
+	var arm: Node3D = player.get_node("Body/WeaponArm")
+	var along := PhysicsRayQueryParameters3D.create(arm.global_position, muzzle.global_position, 1 << 2)
+	assert_false(space.intersect_ray(along).is_empty(), "the bacterium is between the shoulder and the muzzle")
+	var shot := await _shoot()
+	assert_almost_eq(shot[0], muzzle.global_position, Vector3.ONE * 0.001)
+
+
+## One shot, flown for long enough to land; returns its origin and direction.
+func _shoot() -> Array:
+	watch_signals(player)
+	Input.action_press(&"fire")
+	player._physics_process(tick)
+	Input.action_release(&"fire")
+	await wait_physics_frames(12)
+	return get_signal_parameters(player, "fired")
+
+
+func _box(size: Vector3, at: Vector3, layer: int) -> StaticBody3D:
+	var body := StaticBody3D.new()
+	var shape := CollisionShape3D.new()
+	shape.shape = BoxShape3D.new()
+	(shape.shape as BoxShape3D).size = size
+	body.add_child(shape)
+	body.position = at
+	body.collision_layer = layer
+	add_child_autofree(body)
+	return body
+
+
 func test_dash_while_swimming_bursts_along_the_wish_direction() -> void:
 	Input.action_press(&"swim_right")
 	_ticks(30)
