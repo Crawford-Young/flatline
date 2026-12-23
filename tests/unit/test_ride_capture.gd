@@ -1,6 +1,7 @@
 extends GutTest
 ## The ride probe's capture document: header with tunables and sample count, per-tick samples
-## (player motion, dash stamina and run state), fires, dashes and the run's events.
+## (player motion, dash stamina and run state), fires, dashes and the run's events, plus the time each
+## drawn frame took.
 
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 
@@ -83,8 +84,8 @@ func test_header_records_run_tunables_in_effect() -> void:
 	assert_eq(h.player, {"max_health": 80.0})
 
 
-func test_format_version_is_five_with_dashes_and_events() -> void:
-	assert_eq(capture.to_dict().header.version, 5)
+func test_format_version_is_six_with_dashes_and_events() -> void:
+	assert_eq(capture.to_dict().header.version, 6)
 	assert_eq(capture.to_dict().dashes.size(), 0)
 	assert_eq(capture.to_dict().events.size(), 0)
 
@@ -120,6 +121,7 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 	capture.add_tissue_damage(6.0, 4, 10.0, 40.0)
 	capture.add_tissue_death(7.0, 4)
 	capture.add_run_end(8.0, "PLAYER_DEAD", 7.5)
+	capture.add_window(9.0, Vector2i(2560, 1440))
 	assert_eq(capture.to_dict().events, [
 		{"t": 2.0, "type": "wave_start", "wave": 1},
 		{"t": 2.0, "type": "spawn", "id": 0, "pos": [1.0, 2.0, 3.0], "wave": 1},
@@ -131,7 +133,46 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 		{"t": 6.0, "type": "tissue_damage", "unit": 4, "amount": 10.0, "health": 40.0},
 		{"t": 7.0, "type": "tissue_death", "unit": 4},
 		{"t": 8.0, "type": "run_end", "reason": "PLAYER_DEAD", "survival_time": 7.5},
+		{"t": 9.0, "type": "window", "size": [2560, 1440]},
 	])
+
+
+func test_a_drawn_frame_records_real_cpu_and_gpu_time_in_microseconds() -> void:
+	capture.add_frame(1_000_000, 10, 0.0, 0.0)
+	assert_eq(capture.to_dict().frames.frame_us.size(), 0, "the first call only starts the clock")
+	capture.add_frame(1_004_166, 11, 1.25, 2.5)
+	capture.add_frame(1_012_000, 12, 1.5, 0.0)
+	var frames: Dictionary = capture.to_dict().frames
+	assert_eq(Array(frames.frame_us), [4166, 7834])
+	assert_eq(Array(frames.cpu_us), [1250, 1500])
+	assert_eq(Array(frames.gpu_us), [2500, 0])
+
+
+func test_time_without_a_drawn_frame_is_not_a_frame() -> void:
+	capture.add_frame(1_000_000, 10, 0.0, 0.0)
+	capture.add_frame(9_000_000, 900, 1.0, 1.0)  # the window was minimised: the engine looped but drew nothing
+	capture.add_frame(9_005_000, 901, 1.0, 1.0)
+	assert_eq(Array(capture.to_dict().frames.frame_us), [5000], "the time it was hidden is no slow frame")
+
+
+func test_header_records_the_display_and_nothing_else_about_the_machine() -> void:
+	var display: Dictionary = capture.to_dict().header.display
+	assert_eq(display.keys(), ["adapter", "renderer", "window", "refresh_hz", "vsync"])
+	assert_eq(display.renderer, "%s (%s)" % [
+		RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()])
+	assert_eq(display.window.size(), 2)
+	assert_eq(display.vsync, "enabled")
+
+
+func test_an_unknown_refresh_rate_is_minus_one() -> void:
+	assert_eq(RideCapture.known_rate(143.9), 143.9)
+	assert_eq(RideCapture.known_rate(NAN), -1.0, "JSON has no NaN")
+	assert_eq(RideCapture.known_rate(-1.0), -1.0)
+
+
+func test_shown_path_is_the_folder_as_the_system_writes_it() -> void:
+	assert_eq(RideCapture.shown_path("C:/Users/a/captures", "Windows"), "C:\\Users\\a\\captures")
+	assert_eq(RideCapture.shown_path("/home/a/captures", "Linux"), "/home/a/captures")
 
 
 func test_sample_count_tracks_samples() -> void:
@@ -165,6 +206,8 @@ func test_json_round_trips() -> void:
 	capture.add_fire(0.0, Vector3.ZERO, Vector3.FORWARD)
 	capture.add_dash(0.0, Vector3.ZERO, Vector3.FORWARD)
 	capture.add_kill(0.0, 3)
+	capture.add_frame(0, 1, 0.0, 0.0)
+	capture.add_frame(4166, 2, 1.0, 2.0)
 	assert_eq(capture.event_count(), 1)
 	var parsed: Dictionary = JSON.parse_string(capture.to_json())
 	assert_eq(parsed.dashes.size(), 1)
@@ -172,4 +215,5 @@ func test_json_round_trips() -> void:
 	assert_eq(parsed.samples.size(), 1)
 	assert_eq(parsed.fires.size(), 1)
 	assert_eq(parsed.events.size(), 1)
+	assert_eq(parsed.frames, {"frame_us": [4166.0], "cpu_us": [1000.0], "gpu_us": [2000.0]})
 	assert_eq(parsed.header.probe, "ride_probe")

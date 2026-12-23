@@ -1,19 +1,28 @@
 extends RefCounted
-## The ride probe's capture document: header (tunables in effect, tick rate, sample count), one
+## The ride probe's capture document: header (tunables in effect, tick rate, sample count, display), one
 ## sample per physics tick (player motion, dash stamina and run state), every fire and dash, and the run's events
-## (wave starts, spawns, shot hits, reloads, kills, damage to the player and tissue, tissue deaths, run end),
-## each stamped with simulated time t. Serialises to JSON for analyze-ride.mjs.
+## (wave starts, spawns, shot hits, reloads, kills, damage to the player and tissue, tissue deaths, run end,
+## window size changes), each stamped with simulated time t. Beside them, on the real clock, the time every
+## drawn frame took. Serialises to JSON for analyze-ride.mjs.
 
 const PROBE_NAME := "ride_probe"
-## v5: the header weapon gains magazine_size and reload_time; every sample carries `ammo` (rounds
-## left) and every reload start is a `reload` event (manual or automatic). v4 added the stamina.
-const FORMAT_VERSION := 5
+## v6: the header gains `display`, a resize is a `window` event, and `frames` holds one entry per drawn
+## frame in each of three columns, in whole µs: `frame_us` from the frame before to this one, `cpu_us` and
+## `gpu_us` the render times known by then. The engine reports those a few frames late, and 0 for the GPU
+## when it has none. v5 added the magazine and reloads, v4 the stamina.
+const FORMAT_VERSION := 6
+const VSYNC_MODES: Array[String] = ["disabled", "enabled", "adaptive", "mailbox"]  ## by DisplayServer.VSyncMode
 
 var _header: Dictionary
 var _samples: Array[Dictionary] = []
 var _fires: Array[Dictionary] = []
 var _dashes: Array[Dictionary] = []
 var _events: Array[Dictionary] = []
+var _frame_us := PackedInt32Array()
+var _cpu_us := PackedInt32Array()
+var _gpu_us := PackedInt32Array()
+var _frame_end := 0  ## µs, real clock
+var _frame_loop := -1
 
 
 func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: String,
@@ -47,6 +56,13 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 			"supply_rate": oxygen.supply_rate, "consumption_rate": oxygen.consumption_rate,
 			"max_level": Oxygen.MAX_LEVEL},
 		"player": {"max_health": player_health.max_health},
+		"display": {
+			"adapter": RenderingServer.get_video_adapter_name(),
+			"renderer": "%s (%s)" % [
+				RenderingServer.get_current_rendering_method(), RenderingServer.get_current_rendering_driver_name()],
+			"window": _size(DisplayServer.window_get_size()),
+			"refresh_hz": known_rate(DisplayServer.screen_get_refresh_rate()),
+			"vsync": VSYNC_MODES[DisplayServer.window_get_vsync_mode()]},
 	}
 
 
@@ -107,6 +123,21 @@ func add_run_end(t: float, reason: String, survival_time: float) -> void:
 	_events.append({"t": t, "type": "run_end", "reason": reason, "survival_time": survival_time})
 
 
+func add_window(t: float, size: Vector2i) -> void:
+	_events.append({"t": t, "type": "window", "size": _size(size)})
+
+
+## Call after each drawn frame. `loop` counts the engine's main loops: when it skips one, nothing was
+## drawn in between (a minimised window), and that time is no frame.
+func add_frame(now_us: int, loop: int, cpu_ms: float, gpu_ms: float) -> void:
+	if loop == _frame_loop + 1 and _frame_loop >= 0:
+		_frame_us.append(now_us - _frame_end)
+		_cpu_us.append(roundi(cpu_ms * 1000.0))
+		_gpu_us.append(roundi(gpu_ms * 1000.0))
+	_frame_end = now_us
+	_frame_loop = loop
+
+
 func sample_count() -> int:
 	return _samples.size()
 
@@ -118,7 +149,9 @@ func event_count() -> int:
 func to_dict() -> Dictionary:
 	var header := _header.duplicate(true)
 	header["sample_count"] = _samples.size()
-	return {"header": header, "samples": _samples, "fires": _fires, "dashes": _dashes, "events": _events}
+	return {
+		"header": header, "samples": _samples, "fires": _fires, "dashes": _dashes, "events": _events,
+		"frames": {"frame_us": _frame_us, "cpu_us": _cpu_us, "gpu_us": _gpu_us}}
 
 
 func to_json() -> String:
@@ -131,6 +164,11 @@ static func capture_dir(packaged: bool) -> String:
 	return "user://captures" if packaged else "res://captures"
 
 
+## A globalized path as `system` (OS.get_name) writes it; Godot's own always use forward slashes.
+static func shown_path(path: String, system: String) -> String:
+	return path.replace("/", "\\") if system == "Windows" else path
+
+
 ## Where to write a capture: `dir`/ride_<stamp>.json, or ride_<stamp>_<n>.json (n from 2) when an
 ## earlier run in the same second already took that name.
 static func free_path(dir: String, stamp: String) -> String:
@@ -140,6 +178,15 @@ static func free_path(dir: String, stamp: String) -> String:
 		path = dir.path_join("ride_%s_%d.json" % [stamp, n])
 		n += 1
 	return path
+
+
+## A virtual screen can report NaN, which JSON cannot hold.
+static func known_rate(hz: float) -> float:
+	return hz if is_finite(hz) else -1.0
+
+
+static func _size(v: Vector2i) -> Array:
+	return [v.x, v.y]
 
 
 static func _vec(v: Vector3) -> Array:

@@ -2,7 +2,8 @@ extends Node
 ## Capture probe for feel rides (`just ride`). Instances the game unchanged and records, from the
 ## outside, the player every physics tick (motion plus dash charges, rounds left, health, oxygen, wave, live
 ## bacteria and living tissue), every shot and dash, and the run's events: reloads, wave starts, bacterium spawns, shot
-## hits, kills, bites on the player and tissue, tissue deaths and the run end. Writes one JSON
+## hits, kills, bites on the player and tissue, tissue deaths and the run end. It also times every drawn
+## frame, and shows for a few seconds where the ride will be saved. Writes one JSON
 ## capture per run to res://captures/ (user://captures/ in the exported build, where res:// is
 ## read-only): when the probe leaves the tree, or when the run clock starts
 ## over under it (a restart that keeps the probe). `-- --scripted` adds the scripted headless ride
@@ -10,10 +11,13 @@ extends Node
 
 const MAIN := preload("res://scenes/main.tscn")
 const MAIN_SCRIPT := preload("res://scripts/main.gd")
+const SAVE_NOTE := preload("res://tools/probe/save_note.tscn")
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 const ScriptedRide := preload("res://tools/probe/scripted_ride.gd")
 const PACKAGED_FEATURE := "ride"  ## the custom feature of the exported build (export_presets.cfg)
 const SCRIPTED_FLAG := "--scripted"
+
+var dir := ProjectSettings.globalize_path(RideCapture.capture_dir(OS.has_feature(PACKAGED_FEATURE)))
 
 var _main: MAIN_SCRIPT
 var _player: Player
@@ -40,11 +44,16 @@ func _ready() -> void:
 	_main.run_ended.connect(_on_run_ended)
 	_main.child_entered_tree.connect(_on_main_child)
 	_bacteria_root.child_entered_tree.connect(_on_bacterium_spawned)
-	var dir := _capture_dir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	if not FileAccess.file_exists(dir.path_join(".gdignore")):
 		FileAccess.open(dir.path_join(".gdignore"), FileAccess.WRITE).close()  # keep the editor out
 	_start_capture()
+	get_window().size_changed.connect(_on_window_resized)
+	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+	RenderingServer.frame_post_draw.connect(_on_frame_drawn)
+	var note := SAVE_NOTE.instantiate()
+	(note.get_node("Text") as Label).text = save_text()
+	add_child(note)
 	if OS.get_cmdline_user_args().has(SCRIPTED_FLAG):
 		var driver := ScriptedRide.new()
 		driver.player = _player
@@ -74,8 +83,8 @@ func _now() -> float:
 	return float(_tick) / Engine.physics_ticks_per_second
 
 
-func _capture_dir() -> String:
-	return ProjectSettings.globalize_path(RideCapture.capture_dir(OS.has_feature(PACKAGED_FEATURE)))
+func save_text() -> String:
+	return "Recording this ride. It is saved when you close the game or restart, in %s" % RideCapture.shown_path(dir, OS.get_name())
 
 
 func _start_capture() -> void:
@@ -83,7 +92,7 @@ func _start_capture() -> void:
 	_capture = RideCapture.new(_player.swim, _player.weapon, _player.dash,
 		Engine.physics_ticks_per_second, stamp, _main.wave_director, _main.tissue_field, _main.oxygen,
 		_player.health, MAIN_SCRIPT.AGGRO_RADIUS)
-	_path = RideCapture.free_path(_capture_dir(), stamp)
+	_path = RideCapture.free_path(dir, stamp)
 	_tick = 0
 	_ids.clear()
 	_next_id = 0
@@ -125,6 +134,19 @@ func _poll_tissue() -> void:
 		if field.health_of(unit).is_dead() and not _dead_tissue.has(unit):
 			_dead_tissue[unit] = true
 			_capture.add_tissue_death(_now(), unit)
+
+
+func _on_frame_drawn() -> void:
+	if _capture == null:
+		return
+	var viewport := get_viewport().get_viewport_rid()
+	_capture.add_frame(Time.get_ticks_usec(), Engine.get_process_frames(),
+		RenderingServer.viewport_get_measured_render_time_cpu(viewport) + RenderingServer.get_frame_setup_time_cpu(),
+		RenderingServer.viewport_get_measured_render_time_gpu(viewport))
+
+
+func _on_window_resized() -> void:
+	_capture.add_window(_now(), DisplayServer.window_get_size())
 
 
 func _on_fired(origin: Vector3, direction: Vector3) -> void:

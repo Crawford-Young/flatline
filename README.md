@@ -85,7 +85,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 |---|---|
 | `just run` | Play |
 | `just ride` | Play and record a capture to `captures/ride_<stamp>.json` |
-| `just analyze` | Speeds, dashes, shots, damage and run numbers from the newest capture; `just analyze <path>` for another |
+| `just analyze` | Speeds, dashes, shots, damage, run numbers and frame rate from the newest capture; `just analyze <path>` for another |
 | `just ride-scripted` | A headless ride on fixed inputs, to prove the recorder and analyzer |
 | `just edit` | Open the editor |
 | `just test` | Unit tests (GUT, headless) |
@@ -94,8 +94,11 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just import` | Import assets; run it after adding or changing one |
 | `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
+| `just test-export` | Linux only: export the game, let the exported program play the scripted ride in a virtual window (`xvfb-run`), and analyze what it recorded |
 
-The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`.
+The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`; a line at the bottom of the screen names the folder for the first 8 seconds. A ride is lost if the program crashes or is killed. Nothing is sent anywhere.
+
+A capture is one JSON file: the values in effect, the player 60 times a second, every shot, dash and event, and the time each drawn frame took, in total and on the CPU and GPU. It also names the graphics card, renderer, window size, refresh rate and v-sync mode, and nothing about you. With v-sync on, the frame rate stops at the screen's rate, so read the GPU time to see how much room is left.
 
 ### The player model
 

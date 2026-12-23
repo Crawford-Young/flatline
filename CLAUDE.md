@@ -26,7 +26,7 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 - **The dying lung** is looks only. `main.gd` turns the oxygen into `Hypoxia.loss` and hands it to the arena and the `HypoxiaView` every frame. The arena's materials and environment are local to the scene, so a restart starts healthy: keep them so. The lights stay up, or the bacteria would dim with the walls.
 - **HUD order** is the CanvasLayer `layer`: `HypoxiaView` 0 (it redraws the 3D view, so nothing it should spare may sit at 0 or below), crosshair 1, `RunHud` 2, `EndScreen` 10. HUD controls ignore the mouse, so a click still recaptures the cursor.
 - **Reload and restart are both R.** Only the shown end screen reads `restart`, half a second after the end, so a reload pressed as the run ends does not skip its result. The player's input is off by then.
-- **Capture format** is v5. A new field raises the version, and the analyzer must still read the old ones.
+- **Capture format** is v6. A new field raises the version, and the analyzer must still read the old ones. Frame times are on the real clock, everything else on physics ticks; headless rides have none.
 
 ## Testing
 
@@ -41,4 +41,5 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 
 - The `Windows` preset sets the custom feature `ride`, which starts the ride probe instead of `main.tscn` and saves captures under `user://captures`, since `res://` is read-only once packed.
 - CI job `windows-build` exports it, checks the package for dev files, boots the `.pck` headless and uploads it.
+- The `Linux` preset is the same build for CI: `just test-export` runs the exported program itself and reads its capture. Keep the two exclude filters equal.
 - `export_presets.cfg` is tracked: keep signing secrets out of it.

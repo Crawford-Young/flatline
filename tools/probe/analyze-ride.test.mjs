@@ -445,3 +445,84 @@ test("v1 to v4 captures still analyze and say they carry no reload data", () => 
   }
   assert.equal(analyze(v4).stop.episodes, 1, "the v4 motion lines still read");
 });
+
+// --- format v6: frame times, render times and the display ---
+
+const DISPLAY = { adapter: "Test GPU 9000", renderer: "forward_plus (vulkan)", window: [1280, 720], refresh_hz: 144, vsync: "enabled" };
+function v6Capture(frames, { display = DISPLAY, events = [] } = {}) {
+  const cap = v4Capture(rest(30), []);
+  cap.header.version = 6;
+  cap.header.display = display;
+  cap.events = events;
+  cap.frames = frames;
+  return cap;
+}
+const line = (r, label) => formatReport(r).split("\n").find((l) => l.startsWith(`${label} `));
+
+test("v6: frame rate and frame times: average, median, percentiles, worst and when, slow frames", () => {
+  // 100 frames: 90 of 5 ms, 6 of 10 ms, 2 of 16.7 ms (the limit itself is not over it), 20 ms, 40 ms (frame 50).
+  const us = [...Array(49).fill(5000), 40000, ...Array(41).fill(5000), ...Array(6).fill(10000), 16700, 16700, 20000];
+  const r = analyze(v6Capture({ frame_us: us, cpu_us: us.map(() => 1000), gpu_us: us.map(() => 2000) }));
+  const total = us.reduce((a, b) => a + b, 0) / 1e6;
+  assert.equal(r.frames.count, 100);
+  assert.ok(Math.abs(r.frames.averageFps - 100 / total) < 1e-9);
+  assert.deepEqual(r.frames.time, { count: 100, median: 5, p95: 10, p99: 20, worst: 40, over60: 2, over30: 1 });
+  assert.ok(Math.abs(r.frames.worstAt - 0.285) < 1e-9, `the worst frame ends at ${r.frames.worstAt}`);
+  assert.equal(line(r, "frame rate"), `frame rate         average ${(100 / total).toFixed(1)} fps, median 200.0 fps over 100 frames`);
+  assert.equal(line(r, "frame time"),
+    "frame time         median 5.00 ms, 95% within 10.00, 99% within 20.00, worst 40.00 at 0.3 s; 2 of 100 over 16.7 ms, 1 over 33.3 ms");
+});
+
+test("v6: GPU and CPU render times read the same way, without missing readings and the loading frames' late ones", () => {
+  const n = 108;
+  const loading = [0, 0, 232000, ...Array(5).fill(1000)];
+  const gpu = [...loading, 0, 0, ...Array(93).fill(3000), 8000, 8000, 17000, 34000, 34000];
+  const r = analyze(v6Capture({ frame_us: Array(n).fill(6944), cpu_us: [...loading, ...Array(100).fill(1500)], gpu_us: gpu }));
+  assert.deepEqual(r.frames.gpu, { count: 98, median: 3, p95: 8, p99: 34, worst: 34, over60: 3, over30: 2 });
+  assert.equal(line(r, "GPU time"),
+    "GPU time           median 3.00 ms, 95% within 8.00, 99% within 34.00, worst 34.00; 3 of 98 over 16.7 ms, 2 over 33.3 ms");
+  assert.equal(line(r, "CPU render time"),
+    "CPU render time    median 1.50 ms, 95% within 1.50, 99% within 1.50, worst 1.50; 0 of 100 over 16.7 ms, 0 over 33.3 ms");
+});
+
+test("v6: the card and the window, with the sizes it was changed to", () => {
+  const frames = { frame_us: [5000], cpu_us: [1000], gpu_us: [2000] };
+  assert.equal(line(analyze(v6Capture(frames)), "display"),
+    "display            Test GPU 9000, forward_plus (vulkan), window 1280x720, screen 144 Hz, v-sync enabled");
+  const events = [{ t: 3.25, type: "window", size: [2560, 1440] }];
+  assert.match(line(analyze(v6Capture(frames, { events })), "display"), /window 1280x720, 2560x1440 from 3\.25 s, screen/);
+  const display = { ...DISPLAY, adapter: "", refresh_hz: -1 };
+  assert.match(line(analyze(v6Capture(frames, { display })), "display"), /^display +unknown card, .*, screen rate unknown, /);
+});
+
+test("v6: a file without GPU times or without drawn frames says so", () => {
+  const noGpu = analyze(v6Capture({ frame_us: Array(20).fill(5000), cpu_us: Array(20).fill(1000), gpu_us: Array(20).fill(0) }));
+  assert.equal(noGpu.frames.gpu, null);
+  assert.equal(line(noGpu, "GPU time"), "GPU time           none (the renderer gave no GPU times)");
+  assert.match(line(noGpu, "frame time"), /median 5\.00 ms/);
+  const undrawn = analyze(v6Capture({ frame_us: [], cpu_us: [], gpu_us: [] }));
+  assert.equal(line(undrawn, "frame times"), "frame times        none (no frame was drawn, as in a headless ride)");
+  assert.equal(line(undrawn, "GPU times"), "GPU times          none");
+  const brief = analyze(v6Capture({ frame_us: [5000], cpu_us: [1000], gpu_us: [2000] }));
+  assert.match(line(brief, "GPU time"), /none/, "too short to have a reading of its own");
+  assert.match(line(brief, "CPU render time"), /none/);
+});
+
+test("v1 to v5 captures still analyze and say they carry no frame or GPU times", () => {
+  const v5 = v4Capture([...rest(3), ...hold(10, 8), ...coast(8, 2)], []);
+  v5.header.version = 5;
+  for (const cap of [capture(rest(3)), capture(rest(3), [], []), runCapture(10), v4Capture(rest(3), []), v5]) {
+    const r = analyze(cap);
+    assert.equal(r.frames, null);
+    assert.equal(line(r, "frame times"), "frame times        none (no frame data before format v6)");
+    assert.equal(line(r, "GPU times"), "GPU times          none");
+    assert.doesNotMatch(formatReport(r), /^display/m);
+  }
+  assert.equal(analyze(v5).stop.episodes, 1, "the v5 motion lines still read");
+});
+
+test("v6: a long ride at a high frame rate does not overflow the call stack", () => {
+  const n = 300_000;
+  const r = analyze(v6Capture({ frame_us: Array(n).fill(4000), cpu_us: Array(n).fill(500), gpu_us: Array(n).fill(900) }));
+  assert.equal(r.frames.time.worst, 4);
+});
