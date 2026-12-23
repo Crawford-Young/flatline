@@ -5,7 +5,7 @@ shader_type spatial;
 // stays the arena's own mesh. The arena drains `base_color` (skin) and `line_color` (blood) as the
 // oxygen falls, so every colour here comes from those two.
 
-uniform sampler3D cells : filter_linear_mipmap, repeat_enable; // see tools/art/bake_tissue_cells.py
+uniform sampler3D cells : filter_linear_mipmap, repeat_enable; // see bake_tissue_cells.py
 uniform vec3 base_color : source_color = vec3(0.8, 0.5, 0.48);
 uniform vec3 line_color : source_color = vec3(0.6, 0.05, 0.07);
 uniform vec3 stretch = vec3(1.0); // below 1 draws the pattern out along that axis, for fibres
