@@ -35,7 +35,7 @@ func _play_all() -> void:
 func _play(player: String, run_seed: int, limit: float) -> void:
 	_run = {
 		"player": player, "seed": run_seed, "shots": 0, "hits": 0, "dashes": 0, "faults": [],
-		"unnoticed_bites": 0, "target_bites": 0, "other_bites": 0, "drain": {}, "gain": 0.0}
+		"unnoticed_bites": 0, "forgotten_bites": 0, "target_bites": 0, "other_bites": 0, "drain": {}, "gain": 0.0}
 	_waves.clear()
 	_wounds.clear()
 	change_scene_to_file(MAIN)
@@ -73,7 +73,8 @@ func _listen(main: Node) -> void:
 			node.attacked.connect(_on_bite.bind(node)))
 
 
-## Whether the player could have stopped a bite on tissue: had not noticed that bacterium, was on it, or was busy.
+## What the player was doing about the bacterium that bit tissue: fighting it, busy with another though it knew
+## of this one, or neither, having lost sight of it or never noticed it at all.
 func _on_bite(victim: Object, _amount: float, bacterium: Bacterium) -> void:
 	if victim is Player:
 		_waves.back().player_bites += 1
@@ -83,6 +84,8 @@ func _on_bite(victim: Object, _amount: float, bacterium: Bacterium) -> void:
 		_run.target_bites += 1
 	elif bot.knows(bacterium):
 		_run.other_bites += 1
+	elif bot.has_met(bacterium):
+		_run.forgotten_bites += 1
 	else:
 		_run.unnoticed_bites += 1
 
@@ -93,7 +96,7 @@ func _note(main: Node) -> void:
 	var oxygen: float = main.oxygen_level()
 	if main.wave_number() > _waves.size():
 		_waves.append({
-			"size": main.wave_director.enemies_in_wave(main.wave_number()), "start": time,
+			"size": main.wave_director.enemies_in_wave(main.wave_number()), "start": time, "alive": _last.living,
 			"tissue_bites": 0, "player_bites": 0, "units_lost": 0, "oxygen": oxygen,
 			"health": main.player_health(), "peak": 0, "cleared": -1.0})
 	if _waves.is_empty():

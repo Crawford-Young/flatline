@@ -1,13 +1,13 @@
 // node --test tools/run_check/ — checks autoplay-table.mjs against hand-built runs with known answers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { median, problemsIn, spread, table } from './autoplay-table.mjs';
+import { isFatal, median, problemsIn, spread, table } from './autoplay-table.mjs';
 
 const wave = (more = {}) => ({
-  size: 5, start: 2, tissue_bites: 10, player_bites: 0, units_lost: 1, oxygen: 100, health: 100, peak: 4, cleared: 20, ...more,
+  size: 5, start: 2, alive: 12, tissue_bites: 10, player_bites: 0, units_lost: 1, oxygen: 100, health: 100, peak: 4, cleared: 20, ...more,
 });
 const run = (more = {}) => ({
-  player: 'sharp', seed: 1, shots: 100, hits: 50, dashes: 0, faults: [], unnoticed_bites: 3, target_bites: 1,
+  player: 'sharp', seed: 1, shots: 100, hits: 50, dashes: 0, faults: [], unnoticed_bites: 2, forgotten_bites: 1, target_bites: 1,
   other_bites: 0, drain: { 5: 10, 6: 20, 12: 70 }, gain: 0, end: 'HYPOXIA', time: 200, wave: 6, kills: 50, peak: 9,
   health: 100, oxygen: 0, wounds: [10, 20, 30, 40, 55, 60], waves: [wave()], ...more,
 });
@@ -38,6 +38,11 @@ test('a broken rule, an engine error, a crash and a missing result are each a pr
   assert.deepEqual(problemsIn('sharp:1', undefined, '', 'SIGSEGV'), ['sharp:1: godot ended with SIGSEGV', 'sharp:1: no result']);
 });
 
+test('only a script error ends a run early', () => {
+  assert.ok(isFatal('hello\nSCRIPT ERROR: bad'));
+  assert.ok(!isFatal('WARNING: worse\nAUTOPLAY: {"faults":["SCRIPT ERROR: quoted"]}'));
+});
+
 test('the players table: hit rate over all shots, and how runs ended', () => {
   const runs = [run(), run({ shots: 300, hits: 50, time: 220, health: 90, end: 'PLAYER_DEAD' })];
   assert.deepEqual(row(table(runs, ['sharp']), 'Middle run', 'sharp'), [
@@ -52,15 +57,15 @@ test('a run that never loses the fifth unit is counted apart', () => {
 
 test('bites and oxygen as shares', () => {
   const text = table([run()], ['sharp']);
-  assert.deepEqual(row(text, 'Bites on tissue', 'sharp'), ['sharp', '4', '75%', '25%', '0%']);
+  assert.deepEqual(row(text, 'Bites on tissue', 'sharp'), ['sharp', '4', '50%', '25%', '25%', '0%']);
   assert.deepEqual(row(text, 'Oxygen lost', 'sharp'), ['sharp', '30%', '0%', '0%', '70%']);
 });
 
 test('a wave counts only the runs that reached it, and its time only those that cleared it', () => {
-  const second = wave({ size: 7, cleared: -1, tissue_bites: 30 });
+  const second = wave({ size: 7, cleared: -1, alive: 9, tissue_bites: 30 });
   const text = table([run({ waves: [wave(), second] }), run({ waves: [wave({ cleared: 30 })] })], ['sharp']);
   assert.deepEqual(row(text, 'Waves, sharp', '1').slice(0, 5), ['1', '5', '2 of 2', '2', '25 (20–30)']);
-  assert.deepEqual(row(text, 'Waves, sharp', '2').slice(0, 7), ['2', '7', '1 of 2', '0', '–', '4', '30']);
+  assert.deepEqual(row(text, 'Waves, sharp', '2').slice(0, 9), ['2', '7', '1 of 2', '0', '–', '4', '9', '1', '30']);
 });
 
 test('players come in the order asked for, without those that have no run', () => {

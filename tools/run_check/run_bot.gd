@@ -46,6 +46,7 @@ func play(main: Node, new_style: Style, run_seed: int) -> void:
 	_rng.seed = run_seed
 	_tick = 0
 	_wish = Vector3.ZERO
+	_orbit = 1.0
 
 
 func release_all() -> void:

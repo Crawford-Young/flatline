@@ -1,16 +1,16 @@
 extends "res://tools/run_check/run_bot.gd"
 ## Plays like a person of a stated skill. It knows only the bacteria that a 16:9 screen has shown it, each
-## as it was one reaction time ago, and forgets those it has lost sight of. Its crosshair strays from
-## where it means to aim by a stated error, and turns no faster than a hand does.
+## as it was one reaction time ago, and forgets one it has not seen for MEMORY. It turns no faster than a
+## hand does, and its crosshair strays from where it means to aim by a stated error on top of that.
 
-## reaction: s from seeing something to acting on it, and to start on a new target.
+## reaction: s from seeing something to acting on it, and to turn from one target to another.
 ## aim_error: degrees, the standard deviation of the crosshair's stray on each axis.
 ## turn: degrees/s, the fastest it turns.
 ## dodge: share of the wind-ups it sees near it that it tries to dash out of.
 ## keep_off: m, nearer than this it backs away.
 ## spare: bacteria it leaves alive, to circle round the last of them; 0 fights on.
 ## all: whether it knows where every bacterium is, through walls and behind it. No person does: `perfect` is
-## there to show how far the best aim could get.
+## there to show how far this way of playing gets without a mistake. Better tactics would last longer.
 const PLAYERS := {
 	"sharp": {
 		"reaction": 0.2, "aim_error": 0.8, "turn": 360.0, "dodge": 1.0, "keep_off": 7.0, "spare": 0, "all": false},
@@ -39,7 +39,9 @@ var skill := {}
 
 var _sights := {}  ## bacterium instance id -> its last sightings, oldest first: {tick, at, velocity, winding}
 var _target: Bacterium
-var _start_tick := 0  ## when it has reacted to its new target
+var _had_target := false  ## a tick ago; the target itself may have been freed since
+var _start_tick := 0  ## when it has turned its mind to its new target
+var _met := {}  ## instance id -> true for every bacterium it has ever noticed
 var _aim := Vector2.ZERO  ## yaw and pitch it means to look at, before the stray
 var _stray := Vector2.ZERO
 var _dodged := {}  ## bacterium instance id -> the tick of the wind-up it has already decided about
@@ -50,15 +52,22 @@ func play_as(main: Node, player_name: String, run_seed: int) -> void:
 	skill = PLAYERS[player_name]
 	_sights.clear()
 	_dodged.clear()
+	_met.clear()
 	_target = null
+	_had_target = false
 	_start_tick = 0
 	_aim = Vector2(_player.yaw, _player.pitch)
 	_stray = Vector2.ZERO
 
 
-## Whether the player has noticed it, and so could have done something about it.
+## Whether the player has noticed it and still has it in mind.
 func knows(bacterium: Bacterium) -> bool:
 	return not _sight(bacterium).is_empty()
+
+
+## Whether the player has ever noticed it, even if it has lost sight of it since.
+func has_met(bacterium: Bacterium) -> bool:
+	return _met.has(bacterium.get_instance_id())
 
 
 func is_target(bacterium: Bacterium) -> bool:
@@ -104,6 +113,8 @@ func _look_out() -> void:
 			continue
 		while sights.size() > 1 and _tick - sights[1].tick >= _ticks(skill.reaction):
 			sights.pop_front()
+		if _tick - sights[0].tick >= _ticks(skill.reaction):
+			_met[id] = true
 
 
 ## The newest sighting it has had time to react to, or {}.
@@ -133,6 +144,11 @@ func _ticks(seconds: float) -> int:
 # --- what it does ---
 
 func _choose_target() -> void:
+	_pick_target()
+	_had_target = _target != null
+
+
+func _pick_target() -> void:
 	var best: Bacterium = null
 	if not _spares():
 		for bacterium in _living():
@@ -143,7 +159,8 @@ func _choose_target() -> void:
 	if best == _target or (_target != null and best != null and _cost(best) > _cost(_target) - SWITCH_GAIN):
 		return
 	_target = best
-	_start_tick = _tick + _ticks(skill.reaction)
+	# With nothing else to do, noticing it was the whole reaction.
+	_start_tick = _tick + (_ticks(skill.reaction) if _had_target else 0)
 
 
 ## Whether only the bacteria it leaves alive are left. Waves have a known size, so a player can count.
