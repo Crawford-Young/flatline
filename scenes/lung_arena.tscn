@@ -11,6 +11,8 @@ uniform vec3 base_color : source_color = vec3(0.62, 0.32, 0.36);
 uniform vec3 line_color : source_color = vec3(0.88, 0.66, 0.68);
 uniform float cell_size = 2.0;
 uniform float line_width = 0.05;
+uniform float edge_glow = 0.0; // light on the outline of cover in a dying lung, or swimmers bump into it
+uniform float loss : hint_range(0.0, 1.0) = 0.0;
 
 varying vec3 world_pos;
 
@@ -25,6 +27,7 @@ void fragment() {
 	float line = 1.0 - smoothstep(line_width - aa, line_width + aa, d);
 	ALBEDO = mix(base_color, line_color, line);
 	ROUGHNESS = 0.85;
+	EMISSION = vec3(loss * edge_glow * pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0));
 }
 "
 
@@ -45,6 +48,7 @@ shader_parameter/base_color = Color(0.78, 0.55, 0.42, 1)
 shader_parameter/line_color = Color(0.95, 0.82, 0.7, 1)
 shader_parameter/cell_size = 1.0
 shader_parameter/line_width = 0.04
+shader_parameter/edge_glow = 0.06
 
 [sub_resource type="SphereMesh" id="Mesh_mote"]
 radius = 0.05
