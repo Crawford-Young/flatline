@@ -1,7 +1,7 @@
 [gd_scene format=3]
 
 [node name="SaveNote" type="CanvasLayer"]
-layer = 0
+layer = 1
 
 [node name="Text" type="Label" parent="."]
 anchors_preset = 12
