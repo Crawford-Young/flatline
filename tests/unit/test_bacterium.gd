@@ -486,6 +486,81 @@ func test_swims_round_an_obstacle_dead_ahead() -> void:
 	assert_eq(victim.received.size(), 1, "it got round and bit")
 
 
+func test_rounds_the_leaning_pillar_without_twitching() -> void:
+	# Eight chases that shook back and forth on a pillar's edges, 834 times in all; one never got there.
+	var arena: Node3D = (load("res://scenes/lung_arena.tscn") as PackedScene).instantiate()
+	add_child_autofree(arena)
+	await wait_physics_frames(3)
+	var chases := [
+		[Vector3(13.59907, 9.760432, -5.4315), Vector3(5.384262, 9.727517, -5.300498)],
+		[Vector3(9.859173, 4.230648, -1.790335), Vector3(7.92692, 7.591322, -9.936893)],
+		[Vector3(13.59998, 3.952372, -6.389858), Vector3(5.403902, 3.667257, -6.152632)],
+		[Vector3(13.59956, 2.69079, -6.657652), Vector3(5.468339, -0.093706, -6.661416)],
+		[Vector3(9.250819, -9.576254, -3.801502), Vector3(8.490961, -9.218038, -12.25608)],
+		[Vector3(8.582592, 7.743207, -1.196939), Vector3(8.909949, 10.6146, -7.740398)],
+		[Vector3(10.59579, -9.384603, -4.054542), Vector3(7.350228, -8.15405, -11.86841)],
+		[Vector3(9.198559, 9.877046, -0.859675), Vector3(8.601337, 8.524592, -8.015)],
+	]
+	var chasers: Array[Bacterium] = []
+	var was: Array[Vector3] = []
+	var step: Array[Vector3] = []
+	var turns := 0
+	for chase: Array in chases:
+		var b := _spawn(chase[0])
+		b.set_target(chase[1], null)
+		chasers.append(b)
+		was.append(chase[0])
+		step.append(Vector3.ZERO)
+	for t in 360:  # 6 s; the slowest takes about 4
+		await get_tree().physics_frame
+		for i in chasers.size():
+			var moved := chasers[i].global_position - was[i]
+			if moved.length() > 0.005 and moved.dot(step[i]) < 0.0:
+				turns += 1
+			if moved.length() > 0.005:
+				step[i] = moved
+			was[i] = chasers[i].global_position
+	for i in chasers.size():
+		assert_lt(was[i].distance_to(chases[i][1]), Bacterium.ATTACK_REACH, "chase %d got there" % i)
+	assert_lt(turns, 100, "reversals in all: they kept their way round")
+
+
+func test_it_stops_pressing_on_a_wall_it_was_knocked_into() -> void:
+	_wall(Vector3(0, 0, -3))
+	bacterium.position = Vector3(0, 0, -1.6)
+	await wait_physics_frames(2)
+	bacterium.set_physics_process(true)
+	bacterium.apply_damage(10.0, Vector3(1, 0, -2).normalized())
+	await wait_until(bacterium.is_on_wall, 100.0)
+	assert_true(bacterium.is_on_wall())
+	assert_almost_eq(bacterium.velocity.z, 0.0, 0.01, "nothing left into the wall")
+	assert_gt(bacterium.velocity.x, 0.5, "what runs along it carries on")
+
+
+func test_a_wall_met_at_a_shallow_angle_does_not_slow_it() -> void:
+	_wall(Vector3(0, 0, -1.02))  # its face touches the bacterium
+	await wait_physics_frames(2)
+	_ticks_toward(bacterium, Vector3(20, 0, -15), null, 60)
+	assert_true(bacterium.is_on_wall(), "still on it")
+	assert_almost_eq(bacterium.velocity, Vector3(Bacterium.SPEED, 0, 0), Vector3.ONE * 0.05)
+
+
+func test_it_keeps_on_round_a_wall_for_a_moment_after_it_loses_touch() -> void:
+	var wall := _wall(Vector3(0, 0, -1.02))  # its face touches the bacterium
+	await wait_physics_frames(2)
+	for i in 6:
+		_ticks_toward(bacterium, Vector3(0, 0, -20), null, 1)
+	assert_true(bacterium.is_on_wall(), "pressed on it")
+	wall.free()
+	await wait_physics_frames(2)
+	var hold := roundi(Bacterium.WALL_TIME / tick)
+	_ticks_toward(bacterium, Vector3(0, 0, -20), null, hold)
+	assert_gt(absf(bacterium.velocity.x), 0.5, "still going round")
+	assert_almost_eq(bacterium.velocity.z, 0.0, 0.01, "not yet at the target")
+	_ticks_toward(bacterium, Vector3(0, 0, -20), null, 60)
+	assert_almost_eq(bacterium.velocity, Vector3(0, 0, -Bacterium.SPEED), Vector3.ONE * 0.01, "then straight at it")
+
+
 func test_a_knockback_never_drives_it_through_a_wall() -> void:
 	_wall(Vector3(0, 0, -3))  # face at z -2.5; its 0.5 m sphere rests with its centre at -2.0
 	bacterium.position = Vector3(0, 0, -1.6)

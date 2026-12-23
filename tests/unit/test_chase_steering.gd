@@ -149,6 +149,11 @@ func test_along_a_leaning_wall_it_still_stays_on_the_wall() -> void:
 	assert_almost_eq(v.length(), 5.0, EPS)
 
 
+func test_at_a_shallow_angle_it_goes_along_the_wall_no_slower() -> void:
+	var v := steering.round_wall(Vector3(4, 0, -3), Vector3(-1, 0, 0), WALL)
+	assert_almost_eq(v, Vector3(5, 0, 0), Vector3.ONE * EPS)
+
+
 func test_a_wall_beside_or_behind_leaves_the_steering_alone() -> void:
-	for steer: Vector3 in [Vector3(4, 0, -3), Vector3(5, 0, 0), Vector3(0, 0, 5), Vector3.ZERO]:
+	for steer: Vector3 in [Vector3(4, 0, 3), Vector3(5, 0, 0), Vector3(0, 0, 5), Vector3.ZERO]:
 		assert_eq(steering.round_wall(steer, Vector3(-1, 0, 0), WALL), steer)
