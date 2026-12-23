@@ -19,6 +19,7 @@ The player is modelled and animated; the lung and the bacteria are still greybox
 | Left Shift | Dash along the swim direction, or straight ahead when still |
 | Left mouse | Fire; hold to keep firing |
 | R | Reload (an empty magazine reloads by itself); after the run has ended, restart |
+| L | In `just ride`, `just look` and the Windows build: step through today's look, A, B and C |
 | Esc | Release the cursor; click to capture it again |
 
 ## The Leukocyte Knight
@@ -84,9 +85,9 @@ These are the main values the game ships with. Each lives as a constant or defau
 | Recipe | What it does |
 |---|---|
 | `just run` | Play |
-| `just look a` | Play with one of three looks to pick from: `a` wet living tissue, `b` backlit thin wall, `c` coloured electron microscope. Looks only: same collision, same rules |
+| `just look a` | Play with the looks to pick from, starting with `a`; L steps to the next: `now` today's, `a` wet living tissue, `b` backlit thin wall, `c` coloured electron microscope. Looks only: same collision, same rules |
 | `just ride` | Play and record a capture to `captures/ride_<stamp>.json` |
-| `just analyze` | Speeds, dashes, shots, damage, run numbers and frame rate from the newest capture; `just analyze <path>` for another |
+| `just analyze` | Speeds, dashes, shots, damage, run numbers and frame rate (GPU time apart for each look) from the newest capture; `just analyze <path>` for another |
 | `just ride-scripted` | A headless ride on fixed inputs, to prove the recorder and analyzer |
 | `just edit` | Open the editor |
 | `just test` | Unit tests (GUT, headless) |

@@ -491,6 +491,18 @@ test("v6: GPU and CPU render times read the same way, without missing readings a
     "CPU render time    median 1.50 ms, 95% within 1.50, 99% within 1.50, worst 1.50; 0 of 100 over 16.7 ms, 0 over 33.3 ms");
 });
 
+test("v7: GPU times apart for each look, without the late ones after a switch", () => {
+  const gpu = [...Array(20).fill(2000), ...Array(20).fill(5000), ...Array(20).fill(3000)];
+  const look = (name, frame) => ({ t: frame / 60, type: "look", look: name, frame });
+  const capture = v6Capture({ frame_us: Array(60).fill(6944), cpu_us: Array(60).fill(1000), gpu_us: gpu },
+    { events: [look("now", 0), look("b", 20), look("now", 40)] });
+  assert.equal(analyze(capture).frames.looks, null, "a v6 capture has none");
+  capture.header.version = 7;
+  const { looks } = analyze(capture).frames;
+  assert.deepEqual(looks.map((l) => [l.look, l.gpu.count, l.gpu.median, l.gpu.worst]), [["now", 24, 2, 3], ["b", 12, 5, 5]]);
+  assert.match(formatReport(analyze(capture)), /in look b .*median 5\.00 ms/);
+});
+
 test("v6: the card and the window, with the sizes it was changed to", () => {
   const frames = { frame_us: [5000], cpu_us: [1000], gpu_us: [2000] };
   assert.equal(line(analyze(v6Capture(frames)), "display"),

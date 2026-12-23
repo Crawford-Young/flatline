@@ -1,10 +1,15 @@
-"""Bakes assets/looks/tissue_cells.png: a repeating 128^3 volume the looks' shaders read, laid out as
-16 x 8 slices. Every channel repeats in all three directions.
+"""Bakes two repeating 128^3 volumes the looks' shaders read, each laid out as 16 x 8 slices. Every
+channel repeats in all three directions.
 
+assets/looks/tissue_cells.png
 R  distance to the nearest wall between cells, 8 cells across (the capillary net runs along those walls)
 G  distance to the nearest cell centre, 8 cells across (pores and granules sit at the centres)
 B  soft noise
 A  as R, 16 cells across
+
+assets/looks/tissue_slopes.png, so that one read gives a bump map its height and its slope
+RGB  how much tissue_cells' R grows from one voxel to the next along x, y and z: -SLOPE_TOP to SLOPE_TOP
+A    tissue_cells' R
 
 Run: python3 tools/art/bake_tissue_cells.py   (needs numpy and pillow)
 """
@@ -14,7 +19,8 @@ import numpy as np
 from PIL import Image
 
 N = 128
-OUT = Path(__file__).resolve().parents[2] / "assets/looks/tissue_cells.png"
+OUT = Path(__file__).resolve().parents[2] / "assets/looks"
+SLOPE_TOP = 0.16  # wall.gdshader has the same number
 rng = np.random.default_rng(7)
 
 
@@ -61,9 +67,16 @@ def main() -> None:
         to_byte(centre, 1.2),
         np.clip(127.5 + 45 * soft_noise(12), 0, 255).astype(np.uint8),
         to_byte(fine_second - fine_first, 1.0)], -1)
+    save(volume, "tissue_cells.png")
+    walls = np.clip(second - first, 0, 1)
+    slopes = [np.roll(walls, -1, axis) - walls for axis in (2, 1, 0)]  # x runs along the last axis
+    save(np.stack([*(to_byte(s + SLOPE_TOP, 2 * SLOPE_TOP) for s in slopes), to_byte(walls, 1.0)], -1), "tissue_slopes.png")
+
+
+def save(volume: np.ndarray, name: str) -> None:
     rows = [np.concatenate([volume[r * 16 + c] for c in range(16)], axis=1) for r in range(8)]
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.concatenate(rows, axis=0), "RGBA").save(OUT, optimize=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    Image.fromarray(np.concatenate(rows, axis=0), "RGBA").save(OUT / name, optimize=True)
 
 
 if __name__ == "__main__":

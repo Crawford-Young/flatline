@@ -84,8 +84,8 @@ func test_header_records_run_tunables_in_effect() -> void:
 	assert_eq(h.player, {"max_health": 80.0})
 
 
-func test_format_version_is_six_with_dashes_and_events() -> void:
-	assert_eq(capture.to_dict().header.version, 6)
+func test_format_version_is_seven_with_dashes_and_events() -> void:
+	assert_eq(capture.to_dict().header.version, 7)
 	assert_eq(capture.to_dict().dashes.size(), 0)
 	assert_eq(capture.to_dict().events.size(), 0)
 

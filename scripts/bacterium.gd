@@ -71,7 +71,13 @@ var _body_color: Color
 
 
 func _ready() -> void:
-	# Own copy so one bacterium's flash does not light every instance sharing the scene's material.
+	wear_skin()
+
+
+## Takes its colours from the body's surface material: its own copy, so one bacterium's flash does not
+## light every instance sharing that material. Call it again after giving the body another.
+func wear_skin() -> void:
+	_body.material_override = null
 	_material = _body.get_active_material(0).duplicate()
 	_body.material_override = _material
 	_body_color = _material.albedo_color

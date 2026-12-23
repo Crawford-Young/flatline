@@ -28,7 +28,13 @@ func setup(tissue_field: TissueField, unit_index: int) -> void:
 
 
 func _ready() -> void:
-	# Own copy so one unit's state does not repaint every instance sharing the scene's material.
+	wear_skin()
+
+
+## Takes its surface from the drawn shape's material: its own copy, so one unit's state does not repaint
+## every instance sharing that material. Call it again after giving the shape another.
+func wear_skin() -> void:
+	_visual.material_override = null
 	_material = _visual.get_active_material(0).duplicate()
 	_visual.material_override = _material
 	_show()

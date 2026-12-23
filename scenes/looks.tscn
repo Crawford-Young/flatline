@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/looks/looks.gd" id="1_looks"]
+[ext_resource type="Script" path="res://scripts/looks/look_scene.gd" id="1_looks"]
 
 [node name="Looks" type="Node"]
 script = ExtResource("1_looks")

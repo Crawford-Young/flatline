@@ -273,6 +273,18 @@ function spread(us, limits) {
   return { count: ms.length, median: rank(0.5), p95: rank(0.95), p99: rank(0.99), worst: ms.at(-1), over: limits.map((limit) => [over(limit), limit]) };
 }
 
+/** GPU times by the look they were drawn in (null before v7), without each switch's late ones. */
+function gpuByLook(capture) {
+  if (capture.header.version < 7) return null;
+  const starts = capture.events.filter((e) => e.type === "look");
+  const looks = new Map(starts.map((e) => [e.look, []]));
+  starts.forEach((e, i) => {
+    const times = capture.frames.gpu_us.slice(e.frame + LATE_FRAMES, starts[i + 1]?.frame);
+    looks.get(e.look).push(...times.filter((us) => us > 0));
+  });
+  return [...looks].map(([look, us]) => ({ look, gpu: spread(us, RENDER_LIMITS) }));
+}
+
 /** Frame, render and GPU times from a format-6 capture's drawn frames (null before v6). */
 export function analyzeFrames(capture) {
   if ((capture.header.version ?? 1) < 6) return null;
@@ -289,6 +301,7 @@ export function analyzeFrames(capture) {
     time: spread(frame, FRAME_LIMITS),
     cpu: spread(rendered, RENDER_LIMITS),
     gpu: spread(measured, RENDER_LIMITS),
+    looks: gpuByLook(capture),
   };
 }
 
@@ -336,6 +349,7 @@ function formatFrames(r) {
     `frame rate         average ${fmt(f.averageFps, 1)} fps, median ${fmt(1000 / f.time.median, 1)} fps over ${f.count} frames`,
     `frame time         ${formatSpread(f.time, ` at ${fmt(f.worstAt, 1)} s`)}`,
     `GPU time           ${f.gpu ? formatSpread(f.gpu) : "none (the renderer gave no GPU times)"}`,
+    ...(f.looks?.length > 1 ? f.looks.map(({ look, gpu }) => `  in look ${look.padEnd(9)}${gpu ? formatSpread(gpu) : "none"}`) : []),
     `CPU render time    ${f.cpu ? formatSpread(f.cpu) : "none"}`,
   ];
 }

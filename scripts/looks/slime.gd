@@ -4,8 +4,8 @@ extends MeshInstance3D
 const SHADER := preload("res://assets/looks/slime.gdshader")
 
 var bacterium: Bacterium
-var calm: Color
 
+var _calm: Color
 var _material := ShaderMaterial.new()
 var _shown := -1.0
 
@@ -16,10 +16,15 @@ func _ready() -> void:
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+func wear(calm: Color) -> void:
+	_calm = calm
+	_shown = -1.0
+
+
 func _process(_delta: float) -> void:
 	var charge := bacterium.attack.wind_up_progress()
 	if charge == _shown:
 		return
 	_shown = charge
 	var warning := Color(Bacterium.WARNING_COLOR.lightened(0.3), 1.0)
-	_material.set_shader_parameter("colour", calm.lerp(warning, charge))
+	_material.set_shader_parameter("colour", _calm.lerp(warning, charge))
