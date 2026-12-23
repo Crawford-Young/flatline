@@ -558,6 +558,7 @@ func test_restart_reloads_the_running_scene_by_default() -> void:
 func test_the_restart_button_reloads_the_scene() -> void:
 	var reloads := _count_reloads()
 	_player().apply_damage(Player.MAX_HEALTH)
+	_end_screen()._process(EndScreen.RESTART_DELAY)
 	(main.get_node("EndScreen/Center/Panel/Rows/Restart") as Button).pressed.emit()
 	assert_eq(reloads[0], 1)
 
@@ -567,6 +568,9 @@ func test_r_reloads_the_scene_after_the_end_only() -> void:
 	_press_r()
 	assert_eq(reloads[0], 0, "R does nothing mid-run")
 	_player().apply_damage(Player.MAX_HEALTH)
+	_press_r()
+	assert_eq(reloads[0], 0, "a reload pressed as the run ends does not skip its result")
+	_end_screen()._process(EndScreen.RESTART_DELAY)
 	_press_r()
 	assert_eq(reloads[0], 1)
 
@@ -670,6 +674,7 @@ func test_r_reloads_mid_run_and_restarts_after_the_end_never_both() -> void:
 	assert_true(_player().weapon.is_reloading(), "mid-run R reloads")
 	assert_eq(reloads[0], 0, "and never restarts")
 	_player().apply_damage(Player.MAX_HEALTH)
+	_end_screen()._process(EndScreen.RESTART_DELAY)
 	_player().weapon = Weapon.new()
 	_player().weapon.try_fire()
 	await _press_r_everywhere()
