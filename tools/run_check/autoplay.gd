@@ -1,7 +1,8 @@
 extends SceneTree
 ## Plays whole runs of main.tscn with SkillBot at the controls and RunWatch checking the rules, and prints one
 ## line of JSON per run for autoplay.mjs. The game runs unchanged and does not know.
-## Arguments: `sharp:7 sloppy:3:600`, each a player, a seed and optionally a limit in seconds.
+## Arguments: `sharp:7 sloppy:3:600`, each a player, a seed and optionally a limit in seconds, and `--rules=heal`
+## for rules other than today's (rule_set.gd).
 
 const SkillBot := preload("res://tools/run_check/skill_bot.gd")
 const RunWatch := preload("res://tools/run_check/run_watch.gd")
@@ -13,7 +14,7 @@ var watch := RunWatch.new()
 
 var _run := {}
 var _waves: Array[Dictionary] = []
-var _wounds: Array[float] = []  ## the run's time at each tissue unit's death
+var _wounds: Array[float] = []  ## the run's time at which there were first so many units dead
 var _last := {}  ## the numbers as they were a tick ago
 
 
@@ -21,11 +22,16 @@ func _initialize() -> void:
 	watch.broken.connect(func(what: String) -> void: _run.faults.append(what))
 	root.add_child(watch)
 	root.add_child(bot)
+	var rules := RuleSet.asked(OS.get_cmdline_user_args())
+	if not rules.is_empty():
+		RuleSet.chosen = rules
 	_play_all()
 
 
 func _play_all() -> void:
 	for argument in OS.get_cmdline_user_args():
+		if argument.begins_with("--"):
+			continue
 		var parts := argument.split(":")
 		await _play(parts[0], int(parts[1]), float(parts[2]) if parts.size() > 2 else TIME_LIMIT)
 	watch.detach()
@@ -35,7 +41,8 @@ func _play_all() -> void:
 func _play(player: String, run_seed: int, limit: float) -> void:
 	_run = {
 		"player": player, "seed": run_seed, "shots": 0, "hits": 0, "dashes": 0, "faults": [],
-		"unnoticed_bites": 0, "forgotten_bites": 0, "target_bites": 0, "other_bites": 0, "drain": {}, "gain": 0.0}
+		"unnoticed_bites": 0, "forgotten_bites": 0, "target_bites": 0, "other_bites": 0, "drain": {}, "gain": 0.0,
+		"rules": RuleSet.chosen, "healed": 0}
 	_waves.clear()
 	_wounds.clear()
 	change_scene_to_file(MAIN)
@@ -65,6 +72,7 @@ func _listen(main: Node) -> void:
 	var player: Player = main.get_node("Player")
 	player.fired.connect(func(_origin: Vector3, _direction: Vector3) -> void: _run.shots += 1)
 	player.dashed.connect(func(_origin: Vector3, _direction: Vector3) -> void: _run.dashes += 1)
+	main.tissue_healed.connect(func(_unit: int) -> void: _run.healed += 1)
 	main.child_entered_tree.connect(func(node: Node) -> void:
 		if node is Projectile:
 			node.damaged.connect(func(_collider: Object, _amount: float) -> void: _run.hits += 1))
@@ -105,9 +113,9 @@ func _note(main: Node) -> void:
 	wave.peak = maxi(wave.peak, main.wave_director.enemies_alive)
 	if wave.cleared < 0.0 and main.wave_director.state == WaveDirector.State.INTERMISSION:
 		wave.cleared = time - wave.start
-	for i in _last.living - living:
+	wave.units_lost += maxi(_last.living - living, 0)
+	while main.tissue_field.unit_count() - living > _wounds.size():
 		_wounds.append(time)
-		wave.units_lost += 1
 	var change: float = oxygen - _last.oxygen
 	if change < 0.0:
 		var lost := str(main.tissue_field.unit_count() - _last.living)

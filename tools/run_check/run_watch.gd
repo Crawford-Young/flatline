@@ -33,6 +33,7 @@ var _said := {}  ## rule -> true once broken this run
 var _tracks := {}  ## bacterium instance id -> {at: Vector3, since: tick}
 var _chases := {}  ## bacterium instance id -> {target: Vector3, nearest: m, since: tick}
 var _wave_spawns := 0
+var _tick_spawns := 0
 var _owed_since := 0
 var _quiet_since := 0
 var _start_nodes := 0
@@ -63,6 +64,7 @@ func attach(main: Node) -> void:
 	_chases.clear()
 	wave = 0
 	_wave_spawns = 0
+	_tick_spawns = 0
 	_owed_since = 0
 	_quiet_since = 0
 	_before = {}
@@ -151,6 +153,7 @@ func _on_child(node: Node) -> void:
 		return
 	spawned += 1
 	_wave_spawns += 1
+	_tick_spawns += 1
 	_expect(ends.is_empty(), "spawn", "a bacterium appeared after the end")
 	node.died.connect(func(_who: Bacterium) -> void: kills += 1)
 	node.attacked.connect(func(_victim: Object, _amount: float) -> void:
@@ -198,13 +201,14 @@ func _check_end() -> void:
 func _check_waves(living: Array[Bacterium]) -> void:
 	var waves: WaveDirector = _main.wave_director
 	if _main.wave_number() != wave:
-		# This tick's first spawn already belongs to the new wave.
-		var last := _wave_spawns - living.size()
+		# This tick's first spawn already belongs to the new wave. Bacteria of the last one may still live.
+		var last := _wave_spawns - _tick_spawns
 		if wave > 0:
 			_expect(last == waves.enemies_in_wave(wave), "wave size", "wave %d had %d bacteria, not %d" % [
 				wave, last, waves.enemies_in_wave(wave)])
 		wave = _main.wave_number()
-		_wave_spawns = living.size()
+		_wave_spawns = _tick_spawns
+	_tick_spawns = 0
 	var owed := waves.enemies_alive - living.size()
 	_expect(owed >= 0, "alive count", "%d live bacteria, the waves count %d" % [living.size(), waves.enemies_alive])
 	if owed <= 0:
