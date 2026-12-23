@@ -16,6 +16,8 @@ const TISSUE := preload("res://scenes/tissue.tscn")
 const AGGRO_RADIUS := 8.0  ## m; a bacterium this close to the player attacks it instead of tissue
 const TISSUE_RADIUS := 29.8  ## m from the chamber centre: on the 30 m wall (its facets sit 29.6-30 m out)
 const TISSUE_TURN_DEG := Vector3(62.0, 295.0, 0.0)  ## spread turn that keeps every unit off pockets and pillars
+const CHAMBER_REACH := 29.0  ## m from the centre; a bacterium further out is in a pocket (the bite points are at 28.6)
+const POCKET_BITE_RANGE := 3.0  ## m; a bacterium this close to its bite point goes for it from anywhere
 const SPAWN_POINT_COUNT := 16
 const SPAWN_RADIUS := 22.0  ## m from the centre: open water, inside the tissue and clear of the cover blobs
 const SPAWN_TURN_DEG := Vector3(115.0, 260.0, 0.0)  ## spread turn that keeps every point clear of the pillars
@@ -145,7 +147,13 @@ func _steer_bacteria() -> void:
 		if pick == EnemyTargeting.PLAYER:
 			bacterium.set_target(player_position, _player, crowd)
 		else:
-			bacterium.set_target(bite_points[pick], _tissues[living[pick]], crowd)
+			# The chamber is round, so from inside it only pillars and blobs can be in the way, and a
+			# bacterium swims round those. From a pocket the wall itself would be: out of there first.
+			var centre := _chamber.global_position
+			# A crowd round a tissue unit pushes some that far out too; those stay at their bite.
+			var at := bacterium.global_position
+			var in_pocket := at.distance_to(centre) > CHAMBER_REACH and at.distance_to(bite_points[pick]) > POCKET_BITE_RANGE
+			bacterium.set_target(centre if in_pocket else bite_points[pick], _tissues[living[pick]], crowd)
 
 
 func _bacteria_positions() -> Array[Vector3]:

@@ -8,6 +8,10 @@ extends RefCounted
 ## Closer than this (m) a direction is undefined: a neighbour is ignored. Also the slack on the
 ## hold boundary, so a target exactly hold_distance away (in float32 Vector3 maths) is held.
 const MIN_DISTANCE := 0.0001
+## Cosine of the angle to a wall's inward normal (45 degrees) under which a swim counts as head-on.
+const HEAD_ON := 0.7071
+## m/s along a wall below which it has no way of its own yet.
+const MIN_DRIFT := 0.1
 
 ## Top speed (m/s).
 var speed: float
@@ -56,3 +60,18 @@ func separation(from: Vector3, neighbours: Array[Vector3]) -> Vector3:
 func velocity(from: Vector3, target: Vector3, neighbours: Array[Vector3]) -> Vector3:
 	var push := separation(from, neighbours) * speed * separation_weight
 	return (chase(from, target) + push).limit_length(speed)
+
+
+## The steering for something pressed against a wall with outward `normal`. Swimming fairly straight into
+## it, it goes along the wall at full steering speed instead, keeping the way it already drifts: sliding
+## toward the target alone would come to rest on the spot nearest to it. Only the level part of that way
+## counts, since the pillars stand upright: up and down one there is no way round.
+func round_wall(steer: Vector3, drift: Vector3, normal: Vector3) -> Vector3:
+	var into := -steer.normalized().dot(normal)
+	if into <= HEAD_ON:
+		return steer
+	var level := Vector3(1.0, 0.0, 1.0)
+	for way: Vector3 in [(drift.slide(normal) * level).slide(normal), (steer.slide(normal) * level).slide(normal)]:
+		if way.length() > MIN_DRIFT:
+			return way.normalized() * steer.length()
+	return normal.cross(Vector3.RIGHT if absf(normal.y) > 0.9 else Vector3.UP).normalized() * steer.length()

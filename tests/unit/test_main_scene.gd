@@ -269,6 +269,52 @@ func test_a_far_bacterium_goes_for_the_nearest_living_tissue() -> void:
 	assert_almost_eq(b.global_position.distance_to(b.target_position), nearest, 0.0001, "of the nearest unit")
 
 
+func test_a_bacterium_in_a_pocket_first_swims_back_into_the_chamber() -> void:
+	# The straight way from a pocket to a tissue unit beside it runs through the wall.
+	var pocket: Node3D = main.get_node("LungArena/Sac/PocketNorth")
+	var chamber: Node3D = main.get_node("LungArena/Sac/Chamber")
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	b.global_position = pocket.global_position
+	_hand_tick(1)
+	assert_true(b.victim is Tissue)
+	assert_eq(b.target_position, chamber.global_position)
+	b.global_position = pocket.global_position.limit_length(29.5)
+	_hand_tick(1)
+	assert_eq(b.target_position, chamber.global_position, "the pocket's mouth still counts as the pocket")
+	b.global_position = pocket.global_position.limit_length(28.8)
+	_hand_tick(1)
+	assert_eq(b.target_position, (b.victim as Tissue).bite_point(), "from inside every straight way is clear of the wall")
+
+
+func test_a_bacterium_pushed_far_out_at_its_bite_point_stays_at_it() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	for t in _tissues():
+		var bite := t.bite_point()
+		b.global_position = bite.normalized() * (main.CHAMBER_REACH + 0.3)
+		_hand_tick(1)
+		assert_eq(b.target_position, bite, "%s: the wall is not in its way there" % t.name)
+
+
+func test_every_bite_point_is_inside_the_reach_a_pocket_starts_at() -> void:
+	var centre: Vector3 = main.get_node("LungArena/Sac/Chamber").global_position
+	for t in _tissues():
+		assert_lt(t.bite_point().distance_to(centre), main.CHAMBER_REACH, "%s would never be reached" % t.name)
+
+
+func test_a_bacterium_in_a_pocket_goes_straight_for_a_player_near_it() -> void:
+	_start_waves_now()
+	_hand_tick(1)
+	var b := _bacteria()[0]
+	b.global_position = (main.get_node("LungArena/Sac/PocketNorth") as Node3D).global_position
+	_player().global_position = b.global_position + Vector3(0, 0, 3)
+	_hand_tick(1)
+	assert_eq(b.target_position, _player().global_position)
+
+
 func test_bacteria_after_the_same_target_push_each_other_apart() -> void:
 	main.wave_director.base_count = 2
 	main.wave_director.spawn_interval = tick

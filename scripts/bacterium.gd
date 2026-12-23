@@ -5,7 +5,8 @@ extends CharacterBody3D
 ## EnemyMotion gives it inertia and the hit stagger, and MeleeAttack the telegraphed bite: in reach
 ## it swells and turns amber for the wind-up, and the bite lands only if the victim is still in
 ## reach as it ends. It collides with the world only: other bacteria and the player pass through
-## it, and a push from ChaseSteering spreads a crowd round its target. A hit flashes and swells it,
+## it, and a push from ChaseSteering spreads a crowd round its target. It swims round a pillar
+## in its way. A hit flashes and swells it,
 ## breaks a wind-up and knocks it back; a health bar rides above it and every damaging hit floats a damage number; the killing blow emits `died` with itself and frees it.
 
 signal died(bacterium: Bacterium)
@@ -121,6 +122,8 @@ func _physics_process(delta: float) -> void:
 	var steer := Vector3.ZERO
 	if _has_target:
 		steer = steering.velocity(global_position, target_position, crowd)
+	if is_on_wall():
+		steer = steering.round_wall(steer, velocity, get_wall_normal())
 	velocity = motion.step(velocity, steer, delta)
 	move_and_slide()  # a wall stops the slide, knockback included: the slid velocity carries on
 	if not motion.is_staggered() and velocity.dot(steer) >= 0.0:
