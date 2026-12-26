@@ -4,6 +4,7 @@ extends GutTest
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 const PROBE := preload("res://tools/probe/ride_probe.tscn")
 const DIR := "user://test_ride_probe"
+const SPARE := "user://test_ride_probe_spare"
 const LONG_PATH := "C:/Users/some-long-user-name/AppData/Roaming/Godot/app_userdata/Flatline/captures"
 const WINDOW := Vector2i(1280, 720)
 const HUD_FOOT := 0.75  ## the line stays below this share of the window height
@@ -14,17 +15,41 @@ var probe: Node
 func before_each() -> void:
 	probe = PROBE.instantiate()
 	probe.dir = ProjectSettings.globalize_path(DIR)
+	probe.spare_dirs = [ProjectSettings.globalize_path(SPARE)] as Array[String]
 
 
 func after_each() -> void:
 	if is_instance_valid(probe):
 		probe.free()
-	if not DirAccess.dir_exists_absolute(DIR):
-		return
-	for file in DirAccess.get_files_at(DIR):
-		DirAccess.remove_absolute(DIR.path_join(file))
-	DirAccess.remove_absolute(DIR.path_join(".gdignore"))
-	DirAccess.remove_absolute(DIR)
+	for dir: String in [DIR, SPARE]:
+		_clear(dir)
+
+
+## Removes the folder, or the file standing in its place.
+func _clear(dir: String) -> void:
+	if DirAccess.dir_exists_absolute(dir):
+		for file in DirAccess.get_files_at(dir):
+			DirAccess.remove_absolute(dir.path_join(file))
+		DirAccess.remove_absolute(dir.path_join(".gdignore"))
+	DirAccess.remove_absolute(dir)
+
+
+## A file with the folder's name: nothing can be written in it, for any user on any system.
+func _block(dir: String) -> void:
+	_clear(dir)
+	FileAccess.open(dir, FileAccess.WRITE).close()
+
+
+func _saved_rides(dir: String) -> Array:
+	return Array(DirAccess.get_files_at(dir)).map(func(file: String) -> Variant:
+		return JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(file))))
+
+
+func _assert_one_ride_in(dir: String) -> void:
+	var rides := _saved_rides(dir)
+	assert_eq(rides.size(), 1, dir)
+	if rides.size() == 1:
+		assert_gt((rides[0].samples as Array).size(), 0, "the ride is whole")
 
 
 func _note() -> CanvasLayer:
@@ -89,6 +114,42 @@ func test_the_saved_ride_holds_frame_columns_and_window_changes() -> void:
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR.path_join(files[0])))
 	assert_eq(saved.frames, {"frame_us": [], "cpu_us": [], "gpu_us": []})
 	assert_eq(saved.events.map(func(event: Dictionary) -> String: return event.type), ["window"])
+
+
+func test_a_folder_blocked_from_the_start_moves_the_ride_and_the_line_to_the_spare_one() -> void:
+	_block(DIR)
+	add_child(probe)
+	assert_string_contains(_label().text, RideCapture.shown_path(ProjectSettings.globalize_path(SPARE), OS.get_name()))
+	await wait_physics_frames(5)
+	probe.free()
+	_assert_one_ride_in(SPARE)
+
+
+func test_a_folder_deleted_during_the_ride_is_made_again() -> void:
+	add_child(probe)
+	await wait_physics_frames(5)
+	_clear(DIR)
+	probe.free()
+	_assert_one_ride_in(DIR)
+
+
+func test_a_folder_blocked_during_the_ride_sends_it_to_the_spare_one() -> void:
+	add_child(probe)
+	await wait_physics_frames(5)
+	_block(DIR)
+	probe.free()
+	_assert_one_ride_in(SPARE)
+
+
+func test_with_nowhere_to_write_the_game_plays_and_the_line_says_so() -> void:
+	_block(DIR)
+	_block(SPARE)
+	add_child(probe)
+	assert_string_contains(_label().text, "can't be recorded")
+	await wait_physics_frames(5)
+	assert_gt((probe.get_node("Main") as Node).elapsed_time(), 0.0)
+	probe.free()
+	assert_push_error("could not be saved")
 
 
 func test_both_exported_builds_boot_the_probe_and_leave_out_the_same_files() -> void:
