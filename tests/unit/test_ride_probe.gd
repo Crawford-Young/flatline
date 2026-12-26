@@ -88,7 +88,8 @@ func test_the_saved_ride_holds_frame_columns_and_window_changes() -> void:
 	assert_eq(files.size(), 1)
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(DIR.path_join(files[0])))
 	assert_eq(saved.frames, {"frame_us": [], "cpu_us": [], "gpu_us": []})
-	assert_eq(saved.events.map(func(event: Dictionary) -> String: return event.type), ["window"])
+	assert_eq(saved.events.map(func(event: Dictionary) -> String: return event.type), ["look", "window"])
+	assert_eq([saved.events[0].look, saved.events[0].frame], ["now", 0.0])
 
 
 func test_both_exported_builds_boot_the_probe_and_leave_out_the_same_files() -> void:

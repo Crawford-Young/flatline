@@ -2,15 +2,16 @@ extends RefCounted
 ## The ride probe's capture document: header (tunables in effect, tick rate, sample count, display), one
 ## sample per physics tick (player motion, dash stamina and run state), every fire and dash, and the run's events
 ## (wave starts, spawns, shot hits, reloads, kills, damage to the player and tissue, tissue deaths, run end,
-## window size changes), each stamped with simulated time t. Beside them, on the real clock, the time every
+## window size changes, looks), each stamped with simulated time t. Beside them, on the real clock, the time every
 ## drawn frame took. Serialises to JSON for analyze-ride.mjs.
 
 const PROBE_NAME := "ride_probe"
+## v7: a `look` event names the look drawn from then on, and from which entry of `frames`.
 ## v6: the header gains `display`, a resize is a `window` event, and `frames` holds one entry per drawn
 ## frame in each of three columns, in whole µs: `frame_us` from the frame before to this one, `cpu_us` and
 ## `gpu_us` the render times known by then. The engine reports those a few frames late, and 0 for the GPU
 ## when it has none. v5 added the magazine and reloads, v4 the stamina.
-const FORMAT_VERSION := 6
+const FORMAT_VERSION := 7
 const VSYNC_MODES: Array[String] = ["disabled", "enabled", "adaptive", "mailbox"]  ## by DisplayServer.VSyncMode
 
 var _header: Dictionary
@@ -125,6 +126,11 @@ func add_run_end(t: float, reason: String, survival_time: float) -> void:
 
 func add_window(t: float, size: Vector2i) -> void:
 	_events.append({"t": t, "type": "window", "size": _size(size)})
+
+
+## `look` is what the game is drawn in from the next frame on.
+func add_look(t: float, look: String) -> void:
+	_events.append({"t": t, "type": "look", "look": look, "frame": _frame_us.size()})
 
 
 ## Call after each drawn frame. `loop` counts the engine's main loops: when it skips one, nothing was

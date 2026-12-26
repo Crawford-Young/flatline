@@ -28,20 +28,26 @@ var _haze: Color
 
 
 func _ready() -> void:
-	_backdrop = _environment.background_color
-	_haze = _environment.fog_light_color
-	for shape in _sac.get_children():
-		var material := shape.get("material") as ShaderMaterial
-		if not _wall_colours.has(material):
-			_wall_colours[material] = {
-				"base_color": material.get_shader_parameter("base_color"),
-				"line_color": material.get_shader_parameter("line_color")}
+	remember_healthy()
 	_build_shell.call_deferred()  # the CSG builds its mesh deferred, queued ahead of this
 	var points := MoteField.scatter(MOTE_COUNT, MOTE_RADIUS, MOTE_SEED)
 	var field := _motes.multimesh
 	field.instance_count = points.size()
 	for i in points.size():
 		field.set_instance_transform(i, Transform3D(Basis.IDENTITY, points[i]))
+
+
+## Takes the colours the chamber has now for the healthy ones. Call it after giving it others.
+func remember_healthy() -> void:
+	_backdrop = _environment.background_color
+	_haze = _environment.fog_light_color
+	_wall_colours.clear()
+	for shape in _sac.get_children():
+		var material := shape.get("material") as ShaderMaterial
+		if not _wall_colours.has(material):
+			_wall_colours[material] = {
+				"base_color": material.get_shader_parameter("base_color"),
+				"line_color": material.get_shader_parameter("line_color")}
 
 
 ## Shows the chamber at `loss` (see Hypoxia): 0 healthy, 1 dying.

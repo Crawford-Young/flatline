@@ -26,7 +26,7 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 - **The dying lung** is looks only. `main.gd` turns the oxygen into `Hypoxia.loss` and hands it to the arena and the `HypoxiaView` every frame. The arena's materials and environment are local to the scene, so a restart starts healthy: keep them so. The lights stay up, or the bacteria would dim with the walls. The pillars and blobs would vanish in the dark, so their material alone has an `edge_glow`, which lights their outline by the loss.
 - **HUD order** is the CanvasLayer `layer`: `HypoxiaView` 0 (it redraws the 3D view, so nothing it should spare may sit at 0 or below), crosshair and the ride probe's `SaveNote` 1, `RunHud` 2, `EndScreen` 10. HUD controls ignore the mouse, so a click still recaptures the cursor.
 - **Reload and restart are both R.** Only the shown end screen reads `restart`, half a second after the end, so a reload pressed as the run ends does not skip its result. The player's input is off by then.
-- **Capture format** is v6. A new field raises the version, and the analyzer must still read the old ones. Frame times are on the real clock, everything else on physics ticks; headless rides have none.
+- **Capture format** is v7. A new field raises the version, and the analyzer must still read the old ones. A `look` event marks which look the frames after it were drawn in. Frame times are on the real clock, everything else on physics ticks; headless rides have none.
 
 ## Testing
 
