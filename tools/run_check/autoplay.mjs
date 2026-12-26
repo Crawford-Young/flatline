@@ -1,18 +1,22 @@
 // Plays seeds 1 to <seeds> for each player with autoplay.gd, several at once, and prints how they did.
 // Fails on a broken rule, an engine error or a run that did not finish; how hard the game is never fails it.
-// Usage: node autoplay.mjs <godot> [seeds] [player ...]
+// Usage: node autoplay.mjs <godot> [seeds] [rules=now|heal|mark] [player ...]
 import { spawn } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { isFatal, problemsIn, table } from './autoplay-table.mjs';
 
 const PLAYERS = ['sharp', 'middling', 'sloppy', 'circler', 'perfect'];
+const RULES = ['now', 'heal', 'mark']; // today's first
 const TIMEOUT_MS = 900_000;
 
-const [godot = 'godot', seeds = '5', ...names] = process.argv.slice(2);
+const [godot = 'godot', seeds = '5', ...rest] = process.argv.slice(2);
+const asked = rest.filter((word) => word.startsWith('rules=')).map((word) => word.slice('rules='.length));
+const rules = asked.at(-1) ?? RULES[0];
+const names = rest.filter((word) => !word.startsWith('rules='));
 const players = names.length > 0 ? [...new Set(names)] : PLAYERS;
 const unknown = players.filter((name) => !PLAYERS.includes(name));
-if (!/^[1-9]\d*$/.test(seeds) || unknown.length > 0) {
-  console.error(`autoplay: usage: just autoplay [seeds] [${PLAYERS.join('|')} ...]`);
+if (!/^[1-9]\d*$/.test(seeds) || unknown.length > 0 || !RULES.includes(rules)) {
+  console.error(`autoplay: usage: just autoplay [seeds] [rules=${RULES.join('|')}] [${PLAYERS.join('|')} ...]`);
   process.exit(2);
 }
 
@@ -34,7 +38,7 @@ async function work() {
 
 function play(name) {
   return new Promise((resolve) => {
-    const args = ['--headless', '--fixed-fps', '60', '--path', '.', '-s', 'tools/run_check/autoplay.gd', '--', name];
+    const args = ['--headless', '--fixed-fps', '60', '--path', '.', '-s', 'tools/run_check/autoplay.gd', '--', `--rules=${rules}`, name];
     const child = spawn(godot, args);
     // Not spawn's own timeout, which keeps node waiting when godot could not be started.
     const timer = setTimeout(() => child.kill(), TIMEOUT_MS);

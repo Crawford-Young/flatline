@@ -1,7 +1,8 @@
 extends "res://tools/run_check/run_bot.gd"
 ## Plays like a person of a stated skill. It knows only the bacteria that a 16:9 screen has shown it, each
 ## as it was one reaction time ago, and forgets one it has not seen for MEMORY. It turns no faster than a
-## hand does, and its crosshair strays from where it means to aim by a stated error on top of that.
+## hand does, and its crosshair strays from where it means to aim by a stated error on top of that. When the
+## game marks the tissue being bitten, it goes and looks there once it knows of no bacterium.
 
 ## reaction: s from seeing something to acting on it, and to turn from one target to another.
 ## aim_error: degrees, the standard deviation of the crosshair's stray on each axis.
@@ -44,6 +45,8 @@ var _start_tick := 0  ## when it has turned its mind to its new target
 var _met := {}  ## instance id -> true for every bacterium it has ever noticed
 var _aim := Vector2.ZERO  ## yaw and pitch it means to look at, before the stray
 var _stray := Vector2.ZERO
+var _marks: BiteMarks  ## null under rules without them
+var _marked := -1  ## the unit it is on its way to, or -1
 var _dodged := {}  ## bacterium instance id -> the tick of the wind-up it has already decided about
 
 
@@ -56,6 +59,8 @@ func play_as(main: Node, player_name: String, run_seed: int) -> void:
 	_target = null
 	_had_target = false
 	_start_tick = 0
+	_marks = main.get_node_or_null("BiteMarks")
+	_marked = -1
 	_aim = Vector2(_player.yaw, _player.pitch)
 	_stray = Vector2.ZERO
 
@@ -145,6 +150,7 @@ func _ticks(seconds: float) -> int:
 
 func _choose_target() -> void:
 	_pick_target()
+	_marked = _pick_mark()
 	_had_target = _target != null
 
 
@@ -163,6 +169,23 @@ func _pick_target() -> void:
 	_start_tick = _tick + (_ticks(skill.reaction) if _had_target else 0)
 
 
+## The marked unit it heads for: the same one while its mark is up, else the nearest it has had time to notice.
+func _pick_mark() -> int:
+	if _marks == null or _target != null or _spares():
+		return -1
+	var best := -1
+	for unit in _marks.watch.units(skill.reaction):
+		if unit == _marked:
+			return unit
+		if best < 0 or _to_unit(unit).length() < _to_unit(best).length():
+			best = unit
+	return best
+
+
+func _to_unit(unit: int) -> Vector3:
+	return _player.get_node("../Tissue/Tissue%d" % unit).global_position - _player.global_position
+
+
 ## Whether only the bacteria it leaves alive are left. Waves have a known size, so a player can count.
 func _spares() -> bool:
 	var waves: WaveDirector = _player.get_parent().wave_director
@@ -176,6 +199,9 @@ func _cost(bacterium: Bacterium) -> float:
 
 
 func _choose_direction(target: Bacterium) -> Vector3:
+	if target == null and _marked >= 0:
+		var to_unit := _to_unit(_marked)
+		return to_unit.normalized() if to_unit.length() > FAR and _open(to_unit.normalized()) else _to_centre()
 	if target == null:
 		return _circle() if _spares() else _to_centre()
 	var to := (target.global_position - _player.global_position).normalized()
@@ -211,7 +237,9 @@ func _aim_and_fire(delta: float) -> void:
 	var watched := _nearest() if _target == null and _spares() else _target
 	var limit: float = deg_to_rad(skill.turn) * delta
 	var wanted := _aim
-	if watched == null:
+	if watched == null and _marked >= 0:
+		wanted = _towards(_to_unit(_marked))
+	elif watched == null:
 		# Turns on the spot, nodding, until something shows.
 		wanted = Vector2(_aim.x + limit * SEARCH_SHARE / TURN_GAIN, 0.7 * sin(_tick / 90.0))
 	elif _tick >= _start_tick:
@@ -219,8 +247,7 @@ func _aim_and_fire(delta: float) -> void:
 		var away := _camera.global_position.distance_to(sight.at)
 		var age := float(_tick - sight.tick) / Engine.physics_ticks_per_second
 		var ahead: Vector3 = sight.at + sight.velocity * (age + away / weapon.projectile_speed)
-		var to := _camera.global_position.direction_to(ahead)
-		wanted = Vector2(atan2(-to.x, -to.z), asin(clampf(to.y, -1.0, 1.0)))
+		wanted = _towards(ahead - _camera.global_position)
 	var left := Vector2(wrapf(wanted.x - _aim.x, -PI, PI), wanted.y - _aim.y)
 	_aim += (left * TURN_GAIN).limit_length(limit)
 	_set_stray(delta)
@@ -236,6 +263,12 @@ func _aim_and_fire(delta: float) -> void:
 	var on_it := off < maxf(body, 1.5 * deg_to_rad(skill.aim_error))
 	_hold(&"fire", _tick >= _start_tick and _in_view(_target) and on_it)
 	_hold(KEY_R, weapon.rounds_left() < 6 and _distance(_target) > NEAR)
+
+
+## The yaw and pitch that look along `way`.
+func _towards(way: Vector3) -> Vector2:
+	var to := way.normalized()
+	return Vector2(atan2(-to.x, -to.z), asin(clampf(to.y, -1.0, 1.0)))
 
 
 ## A random walk pulled back to zero, whose standard deviation is the aim error.

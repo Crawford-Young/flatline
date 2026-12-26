@@ -15,7 +15,7 @@ env:
   # A CI run on a different patch release is not the gate the local runs were.
   GODOT_VERSION: 4.7.1
   # Floor for the GUT suite-size guard below. BUMP THIS when adding a test script.
-  EXPECTED_SCRIPTS: 40
+  EXPECTED_SCRIPTS: 45
 
 jobs:
   test:
@@ -204,11 +204,13 @@ jobs:
           fi
 
       - name: Boot the package (600 frames, zero errors)
-        # Runs the packed game itself; the .exe needs Windows, its .pck does not.
+        # Runs the packed game itself; the .exe needs Windows, its .pck does not. First as the owner starts it,
+        # which stops at the question which rules to play, then with that answered.
         run: |
           set -euo pipefail
           cd build/windows
-          "$GODOT" --headless --main-pack Flatline.pck --quit-after 600 2>&1 | tee boot.txt
+          "$GODOT" --headless --main-pack Flatline.pck --quit-after 60 2>&1 | tee boot.txt
+          "$GODOT" --headless --main-pack Flatline.pck --quit-after 600 -- --rules=mark 2>&1 | tee -a boot.txt
           if grep -Eiq "ERROR:|WARNING:|Failed to load" boot.txt; then
             echo "::error::The packaged game emitted errors or warnings."
             exit 1

@@ -39,9 +39,9 @@ export function table(runs, players) {
     .map((player) => [player, runs.filter((run) => run.player === player)])
     .filter(([, own]) => own.length > 0);
   return [
-    'Middle run, with the lowest and highest in brackets.',
+    `Rules: ${runs[0].rules}. Middle run, with the lowest and highest in brackets.`,
     rows(
-      ['player', 'runs', 'ended by', 'lasted, s', 'wave', 'kills', 'shots hit', 'health lost', `unit ${FATAL_LOSS} lost at, s`],
+      ['player', 'runs', 'ended by', 'lasted, s', 'wave', 'kills', 'shots hit', 'health lost', `${FATAL_LOSS} units dead at, s`, 'units healed'],
       groups.map(([player, own]) => [player, own.length, ...overall(own)]),
     ),
     'Bites on tissue, by what the player was doing about that bacterium.',
@@ -78,6 +78,7 @@ function overall(own) {
     percent(sum(own.map((run) => run.hits)), sum(own.map((run) => run.shots))),
     spread(own.map((run) => 100 - run.health)),
     lost.length === own.length ? spread(lost) : `${spread(lost)}, in ${lost.length} of ${own.length}`,
+    spread(own.map((run) => run.healed)),
   ];
 }
 

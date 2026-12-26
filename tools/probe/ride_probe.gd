@@ -3,7 +3,8 @@ extends Node
 ## outside, the player every physics tick (motion plus dash charges, rounds left, health, oxygen, wave, live
 ## bacteria and living tissue), every shot and dash, and the run's events: reloads, wave starts, bacterium spawns, shot
 ## hits, kills, bites on the player and tissue, tissue deaths and the run end. It also times every drawn
-## frame, and shows for a few seconds where the ride will be saved. Writes one JSON
+## frame, and shows for a few seconds where the ride will be saved. L steps through the looks to pick
+## from (looks.gd). It asks which rules to play first (rule_picker.gd), and records from then on. Writes one JSON
 ## capture per run to res://captures/ (user://captures/ in the exported build, where res:// is
 ## read-only): when the probe leaves the tree, or when the run clock starts
 ## over under it (a restart that keeps the probe). `-- --scripted` adds the scripted headless ride
@@ -13,9 +14,9 @@ const MAIN := preload("res://scenes/main.tscn")
 const MAIN_SCRIPT := preload("res://scripts/main.gd")
 const SAVE_NOTE := preload("res://tools/probe/save_note.tscn")
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
+const Looks := preload("res://scripts/looks/looks.gd")
 const ScriptedRide := preload("res://tools/probe/scripted_ride.gd")
 const PACKAGED_FEATURE := "ride"  ## the custom feature of the exported build (export_presets.cfg)
-const SCRIPTED_FLAG := "--scripted"
 
 var dir := ProjectSettings.globalize_path(RideCapture.capture_dir(OS.has_feature(PACKAGED_FEATURE)))
 
@@ -28,6 +29,7 @@ var _main: MAIN_SCRIPT
 var _player: Player
 var _bacteria_root: Node
 var _capture: RideCapture
+var _looks: Looks
 var _path := ""
 var _tick := 0
 var _ids := {}  ## bacterium instance id -> spawn-order id in the current capture
@@ -39,14 +41,29 @@ var _last_elapsed := 0.0
 
 func _ready() -> void:
 	process_physics_priority = 100  # sample after the player and the run loop have moved this tick
+	set_physics_process(false)
+	RulePicker.ask(self, _start)
+
+
+func _start() -> void:
+	set_physics_process(true)
 	_main = MAIN.instantiate() as MAIN_SCRIPT
+	_looks = Looks.new()
+	_looks.dress(_main)
 	add_child(_main)
+	add_child(_looks)
+	var rule_label := RuleLabel.new()
+	rule_label.name = "RuleLabel"
+	rule_label.watch(_main)
+	add_child(rule_label)
+	_looks.changed.connect(_on_look_changed)
 	_player = _main.get_node("Player")
 	_bacteria_root = _main.get_node("Bacteria")
 	_player.fired.connect(_on_fired)
 	_player.dashed.connect(_on_dashed)
 	_player.reload_started.connect(_on_reload_started)
 	_main.run_ended.connect(_on_run_ended)
+	_main.tissue_healed.connect(_on_tissue_healed)
 	_main.child_entered_tree.connect(_on_main_child)
 	_bacteria_root.child_entered_tree.connect(_on_bacterium_spawned)
 	_choose_dir()
@@ -57,7 +74,7 @@ func _ready() -> void:
 	var note := SAVE_NOTE.instantiate()
 	(note.get_node("Text") as Label).text = save_text()
 	add_child(note)
-	if OS.get_cmdline_user_args().has(SCRIPTED_FLAG):
+	if OS.get_cmdline_user_args().has(RulePicker.SCRIPTED_FLAG):
 		var driver := ScriptedRide.new()
 		driver.player = _player
 		driver.finished.connect(get_tree().quit)
@@ -105,7 +122,8 @@ func _start_capture() -> void:
 	var stamp := Time.get_datetime_string_from_system().replace(":", "-")
 	_capture = RideCapture.new(_player.swim, _player.weapon, _player.dash,
 		Engine.physics_ticks_per_second, stamp, _main.wave_director, _main.tissue_field, _main.oxygen,
-		_player.health, MAIN_SCRIPT.AGGRO_RADIUS)
+		_player.health, MAIN_SCRIPT.AGGRO_RADIUS, _main.rules)
+	_capture.add_look(0.0, Looks.chosen)
 	_path = RideCapture.free_path(dir, stamp)
 	_tick = 0
 	_ids.clear()
@@ -177,6 +195,10 @@ func _on_window_resized() -> void:
 	_capture.add_window(_now(), DisplayServer.window_get_size())
 
 
+func _on_look_changed(look: String) -> void:
+	_capture.add_look(_now(), look)
+
+
 func _on_fired(origin: Vector3, direction: Vector3) -> void:
 	_capture.add_fire(_now(), origin, direction)
 
@@ -187,6 +209,11 @@ func _on_dashed(origin: Vector3, direction: Vector3) -> void:
 
 func _on_reload_started(manual: bool) -> void:
 	_capture.add_reload(_now(), manual)
+
+
+func _on_tissue_healed(unit: int) -> void:
+	_dead_tissue.erase(unit)
+	_capture.add_tissue_healed(_now(), unit)
 
 
 func _on_run_ended(reason: RunState.EndReason, survival_time: float) -> void:

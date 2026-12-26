@@ -2,15 +2,17 @@ extends RefCounted
 ## The ride probe's capture document: header (tunables in effect, tick rate, sample count, display), one
 ## sample per physics tick (player motion, dash stamina and run state), every fire and dash, and the run's events
 ## (wave starts, spawns, shot hits, reloads, kills, damage to the player and tissue, tissue deaths, run end,
-## window size changes), each stamped with simulated time t. Beside them, on the real clock, the time every
+## window size changes, looks), each stamped with simulated time t. Beside them, on the real clock, the time every
 ## drawn frame took. Serialises to JSON for analyze-ride.mjs.
 
 const PROBE_NAME := "ride_probe"
+## v8: the header names the `rules` played and holds their numbers, and a `tissue_healed` event names a unit that
+## came back to full. v7: a `look` event names the look drawn from then on, and from which entry of `frames`.
 ## v6: the header gains `display`, a resize is a `window` event, and `frames` holds one entry per drawn
 ## frame in each of three columns, in whole µs: `frame_us` from the frame before to this one, `cpu_us` and
 ## `gpu_us` the render times known by then. The engine reports those a few frames late, and 0 for the GPU
 ## when it has none. v5 added the magazine and reloads, v4 the stamina.
-const FORMAT_VERSION := 6
+const FORMAT_VERSION := 8
 const VSYNC_MODES: Array[String] = ["disabled", "enabled", "adaptive", "mailbox"]  ## by DisplayServer.VSyncMode
 
 var _header: Dictionary
@@ -27,7 +29,7 @@ var _frame_loop := -1
 
 func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: String,
 		waves: WaveDirector, tissue: TissueField, oxygen: Oxygen, player_health: Health,
-		aggro_radius: float) -> void:
+		aggro_radius: float, rules: Dictionary) -> void:
 	_header = {
 		"probe": PROBE_NAME,
 		"version": FORMAT_VERSION,
@@ -55,6 +57,8 @@ func _init(swim: SwimMotion, weapon: Weapon, dash: Dash, tick_hz: int, started: 
 		"oxygen": {
 			"supply_rate": oxygen.supply_rate, "consumption_rate": oxygen.consumption_rate,
 			"max_level": Oxygen.MAX_LEVEL},
+		"rules": {
+			"name": rules.name, "heals": rules.heals, "wave_limit": rules.wave_limit, "marks_bites": rules.marks_bites},
 		"player": {"max_health": player_health.max_health},
 		"display": {
 			"adapter": RenderingServer.get_video_adapter_name(),
@@ -119,12 +123,21 @@ func add_tissue_death(t: float, unit: int) -> void:
 	_events.append({"t": t, "type": "tissue_death", "unit": unit})
 
 
+func add_tissue_healed(t: float, unit: int) -> void:
+	_events.append({"t": t, "type": "tissue_healed", "unit": unit})
+
+
 func add_run_end(t: float, reason: String, survival_time: float) -> void:
 	_events.append({"t": t, "type": "run_end", "reason": reason, "survival_time": survival_time})
 
 
 func add_window(t: float, size: Vector2i) -> void:
 	_events.append({"t": t, "type": "window", "size": _size(size)})
+
+
+## `look` is what the game is drawn in from the next frame on.
+func add_look(t: float, look: String) -> void:
+	_events.append({"t": t, "type": "look", "look": look, "frame": _frame_us.size()})
 
 
 ## Call after each drawn frame. `loop` counts the engine's main loops: when it skips one, nothing was

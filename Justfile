@@ -6,7 +6,11 @@ godot := env("GODOT", if os() == "windows" { winget_godot } else { "godot" })
 run:
     "{{godot}}" --path .
 
-# play with the capture probe on — each ride writes captures/ride_<stamp>.json
+# play with one of the looks to pick from: a, b or c; asks first which rules to play
+look name:
+    "{{godot}}" --path . res://scenes/looks.tscn -- --look={{name}}
+
+# play with the capture probe on — each ride writes captures/ride_<stamp>.json; asks first which rules to play
 ride:
     "{{godot}}" --path . tools/probe/ride_probe.tscn
 
@@ -27,9 +31,10 @@ test-run *runs:
     node tools/run_check/run-check.mjs "{{godot}}" {{runs}}
 
 # how hard a run is: bots of a stated skill play whole runs headless, and a table says how they did; it changes and
-# saves nothing. `just autoplay 20 sharp sloppy`: seeds 1 to 20 for each of those players
-autoplay seeds="5" *players:
-    node tools/run_check/autoplay.mjs "{{godot}}" {{seeds}} {{players}}
+# saves nothing. `just autoplay 20 sharp sloppy`: seeds 1 to 20 for each of those players;
+# `just autoplay 5 rules=heal`: under other rules than today's (now, heal or mark)
+autoplay seeds="5" *rest:
+    node tools/run_check/autoplay.mjs "{{godot}}" {{seeds}} {{rest}}
 
 # open the editor
 edit:
