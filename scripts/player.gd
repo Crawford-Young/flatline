@@ -31,6 +31,7 @@ var _reload_was_down := false
 ## Pressed since the last tick, even if let go again: a tap can be shorter than a slow frame.
 var _tapped: Dictionary[StringName, bool] = {&"dash": false, &"reload": false, &"fire": false}
 var _trigger_spent := false  ## the held press took the cursor or the window back, or was cut short, so it must not fire
+var _away := false  ## another window has the focus; the click that comes back can arrive before the focus does
 var _return_left := 0.0  ## s
 
 @onready var _rig: CameraRig = $CameraPivot
@@ -76,7 +77,11 @@ func stop() -> void:
 
 
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_away = true
+		_trigger_spent = true
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_away = false
 		_return_left = RETURN_TIME
 
 
@@ -99,7 +104,7 @@ func _note_press(event: InputEvent) -> void:
 		if event.is_action_pressed(action):
 			_tapped[action] = true
 	if event.is_action_pressed(&"fire"):
-		_trigger_spent = _return_left > 0.0
+		_trigger_spent = _away or _return_left > 0.0
 
 
 ## Whether the action was pressed since the last call, given whether it was down then.
@@ -143,7 +148,7 @@ func _use_weapon(delta: float) -> void:
 		reload_started.emit(true)
 	_reload_was_down = Input.is_action_pressed(&"reload")
 	var trigger_down := Input.is_action_pressed(&"fire")
-	var fires := (_was_pressed(&"fire", false) or trigger_down) and not _trigger_spent
+	var fires := _was_pressed(&"fire", false) and not _trigger_spent
 	_trigger_spent = _trigger_spent and trigger_down
 	if fires and weapon.try_fire():
 		_fire()

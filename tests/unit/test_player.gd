@@ -851,6 +851,29 @@ func test_the_click_that_brings_the_window_back_fires_only_after_a_new_press() -
 	assert_signal_emit_count(player, "fired", 1, "the next press fires")
 
 
+func test_the_click_that_brings_the_window_back_can_come_before_the_focus() -> void:
+	watch_signals(player)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_send(&"fire", true)
+	_ticks(30)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_ticks(30)
+	assert_signal_emit_count(player, "fired", 0)
+	_send(&"fire", false)
+	_send(&"fire", true)
+	_ticks(1)
+	assert_signal_emit_count(player, "fired", 1, "the next press fires")
+
+
+func test_losing_the_window_ends_a_held_burst() -> void:
+	watch_signals(player)
+	_send(&"fire", true)
+	_ticks(1)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_ticks(60)
+	assert_signal_emit_count(player, "fired", 1)
+
+
 func test_a_quick_click_that_brings_the_window_back_does_not_fire() -> void:
 	watch_signals(player)
 	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
