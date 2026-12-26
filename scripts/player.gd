@@ -12,6 +12,7 @@ signal died
 const PROJECTILE := preload("res://scenes/projectile.tscn")
 const MOUSE_SENSITIVITY := 0.0025  ## radians per pixel of mouse motion
 const MAX_HEALTH := 100.0  ## hit points
+const RETURN_TIME := 0.25  ## s after the window comes back in which a press on the trigger is the click that did it
 const SHOT_WALLS := 1 | 1 << 3  ## the arena, as bodies meet it and as rays do
 
 var health := Health.new(MAX_HEALTH)
@@ -27,7 +28,11 @@ var pitch: float:
 
 var _dash_was_down := false
 var _reload_was_down := false
-var _trigger_spent := false  ## the held press took the cursor back, so it must not fire
+## Pressed since the last tick, even if let go again: a tap can be shorter than a slow frame.
+var _tapped: Dictionary[StringName, bool] = {&"dash": false, &"reload": false, &"fire": false}
+var _trigger_spent := false  ## the held press took the cursor or the window back, or was cut short, so it must not fire
+var _away := false  ## another window has the focus; the click that comes back can arrive before the focus does
+var _return_left := 0.0  ## s
 
 @onready var _rig: CameraRig = $CameraPivot
 @onready var _model: PlayerModel = $Body
@@ -41,6 +46,7 @@ func _ready() -> void:
 	_rig.feel.dash_speed = dash.speed
 	_model.knight.blend.max_speed = swim.max_speed
 	place(global_position)
+	_dash_was_down = Input.is_action_pressed(&"dash")  # held since the run before: no press of this run
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 
@@ -70,15 +76,42 @@ func stop() -> void:
 	set_process_unhandled_input(false)
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_WINDOW_FOCUS_OUT:
+		_away = true
+		_trigger_spent = true
+	elif what == NOTIFICATION_WM_WINDOW_FOCUS_IN:
+		_away = false
+		_return_left = RETURN_TIME
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if event.is_action_pressed(&"release_mouse"):
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+		_trigger_spent = true
 	elif event is InputEventMouseButton and event.pressed and Input.mouse_mode != Input.MOUSE_MODE_CAPTURED:
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 		_trigger_spent = true
 	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		var look := SwimControls.look(yaw, pitch, (event as InputEventMouseMotion).relative, MOUSE_SENSITIVITY)
 		set_look(look.x, look.y)
+	else:
+		_note_press(event)
+
+
+func _note_press(event: InputEvent) -> void:
+	for action in _tapped:
+		if event.is_action_pressed(action):
+			_tapped[action] = true
+	if event.is_action_pressed(&"fire"):
+		_trigger_spent = _away or _return_left > 0.0
+
+
+## Whether the action was pressed since the last call, given whether it was down then.
+func _was_pressed(action: StringName, was_down: bool) -> bool:
+	var tapped := _tapped[action]
+	_tapped[action] = false
+	return tapped or (Input.is_action_pressed(action) and not was_down)
 
 
 func _physics_process(delta: float) -> void:
@@ -90,13 +123,11 @@ func _physics_process(delta: float) -> void:
 	_use_weapon(delta)
 
 
-# Key edges are found here, not with Input.is_action_just_pressed: hand-ticked tests never advance its frame.
 func _move(delta: float) -> void:
 	dash.tick(delta)
-	var dash_down := Input.is_action_pressed(&"dash")
-	if dash_down and not _dash_was_down:
+	if _was_pressed(&"dash", _dash_was_down):
 		_try_dash()
-	_dash_was_down = dash_down
+	_dash_was_down = Input.is_action_pressed(&"dash")
 	velocity = dash.velocity() if dash.is_active() else swim.step(velocity, wish_dir, delta)
 	move_and_slide()
 
@@ -112,13 +143,14 @@ func _try_dash() -> void:
 
 func _use_weapon(delta: float) -> void:
 	weapon.tick(delta)
-	var reload_down := Input.is_action_pressed(&"reload")
-	if reload_down and not _reload_was_down and weapon.try_reload():
+	_return_left = maxf(_return_left - delta, 0.0)
+	if _was_pressed(&"reload", _reload_was_down) and weapon.try_reload():
 		reload_started.emit(true)
-	_reload_was_down = reload_down
+	_reload_was_down = Input.is_action_pressed(&"reload")
 	var trigger_down := Input.is_action_pressed(&"fire")
+	var fires := _was_pressed(&"fire", false) and not _trigger_spent
 	_trigger_spent = _trigger_spent and trigger_down
-	if trigger_down and not _trigger_spent and weapon.try_fire():
+	if fires and weapon.try_fire():
 		_fire()
 		if weapon.is_reloading():
 			reload_started.emit(false)

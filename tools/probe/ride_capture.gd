@@ -193,6 +193,25 @@ static func free_path(dir: String, stamp: String) -> String:
 	return path
 
 
+## Writes the whole text, making the folder if it is gone. False when it can't, and then no half file stays.
+static func write_file(path: String, text: String) -> bool:
+	DirAccess.make_dir_recursive_absolute(path.get_base_dir())
+	var file := FileAccess.open(path, FileAccess.WRITE)
+	if file == null:
+		return false
+	var written := file.store_string(text)
+	file.close()  # a full disk can show only when the last of it goes out, so the size is checked too
+	if written and FileAccess.get_size(path) == text.to_utf8_buffer().size():
+		return true
+	DirAccess.remove_absolute(path)
+	return false
+
+
+## Whether a ride can be saved in `dir`, tried with the file that keeps the editor out of it.
+static func can_write(dir: String) -> bool:
+	return write_file(dir.path_join(".gdignore"), "Keeps the Godot editor out of the rides.\n")
+
+
 ## A virtual screen can report NaN, which JSON cannot hold.
 static func known_rate(hz: float) -> float:
 	return hz if is_finite(hz) else -1.0

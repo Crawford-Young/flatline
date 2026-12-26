@@ -101,7 +101,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
 | `just test-export` | Linux only: export the game, let the exported program play the scripted ride in a virtual window (`xvfb-run`), and analyze what it recorded |
 
-The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`; a line at the bottom of the screen names the folder for the first 8 seconds. A ride is lost if the program crashes or is killed. Nothing is sent anywhere.
+The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`; a line at the bottom of the screen names the folder for the first 8 seconds. If nothing can be written there, the ride goes to the game's data folder or the temp folder instead, and the line says so when that is known at the start. A ride is lost if every folder fails, or if the program crashes or is killed. Nothing is sent anywhere.
 
 A capture is one JSON file: the values in effect, the player 60 times a second, every shot, dash and event, and the time each drawn frame took, in total and in rendering on the CPU and GPU. It also names the graphics card, renderer, window size, refresh rate and v-sync mode, and nothing about you. To read one, run `just analyze "<path>"`; the quotes keep a Windows path whole. With v-sync on, the frame rate stops at the screen's rate, so read the GPU time to see how much room is left.
 

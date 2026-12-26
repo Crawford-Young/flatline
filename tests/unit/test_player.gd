@@ -822,6 +822,117 @@ func test_the_click_that_recaptures_the_cursor_fires_only_after_a_new_press() ->
 	assert_signal_emit_count(player, "fired", 1, "the next press fires")
 
 
+## Sends the press or release as the engine does: the action's state first, then the event.
+func _send(action: StringName, down: bool) -> void:
+	if down:
+		Input.action_press(action)
+	else:
+		Input.action_release(action)
+	var event := InputEventAction.new()
+	event.action = action
+	event.pressed = down
+	player._unhandled_input(event)
+
+
+func _tap(action: StringName) -> void:
+	_send(action, true)
+	_send(action, false)
+
+
+func test_the_click_that_brings_the_window_back_fires_only_after_a_new_press() -> void:
+	watch_signals(player)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_send(&"fire", true)
+	_ticks(30)
+	assert_signal_emit_count(player, "fired", 0, "held: still the click that came back")
+	_send(&"fire", false)
+	_send(&"fire", true)
+	_ticks(1)
+	assert_signal_emit_count(player, "fired", 1, "the next press fires")
+
+
+func test_the_click_that_brings_the_window_back_can_come_before_the_focus() -> void:
+	watch_signals(player)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_send(&"fire", true)
+	_ticks(30)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_ticks(30)
+	assert_signal_emit_count(player, "fired", 0)
+	_send(&"fire", false)
+	_send(&"fire", true)
+	_ticks(1)
+	assert_signal_emit_count(player, "fired", 1, "the next press fires")
+
+
+func test_losing_the_window_ends_a_held_burst() -> void:
+	watch_signals(player)
+	_send(&"fire", true)
+	_ticks(1)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_OUT)
+	_ticks(60)
+	assert_signal_emit_count(player, "fired", 1)
+
+
+func test_a_quick_click_that_brings_the_window_back_does_not_fire() -> void:
+	watch_signals(player)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_tap(&"fire")
+	_ticks(30)
+	assert_signal_emit_count(player, "fired", 0)
+
+
+func test_a_press_well_after_the_window_came_back_fires() -> void:
+	watch_signals(player)
+	player.notification(NOTIFICATION_WM_WINDOW_FOCUS_IN)
+	_ticks(30)
+	_send(&"fire", true)
+	_ticks(1)
+	assert_signal_emit_count(player, "fired", 1)
+
+
+func test_freeing_the_cursor_ends_a_held_burst() -> void:
+	watch_signals(player)
+	_send(&"fire", true)
+	_ticks(1)
+	_send(&"release_mouse", true)
+	_ticks(60)
+	assert_signal_emit_count(player, "fired", 1, "the trigger is still down, the cursor is free")
+
+
+func test_a_tap_shorter_than_a_frame_still_counts_once() -> void:
+	watch_signals(player)
+	_tap(&"fire")
+	_ticks(20)
+	assert_signal_emit_count(player, "fired", 1)
+	_tap(&"dash")
+	_ticks(30)
+	assert_signal_emit_count(player, "dashed", 1)
+	_tap(&"reload")
+	_ticks(2)
+	assert_signal_emit_count(player, "reload_started", 1)
+
+
+func test_a_key_let_go_and_pressed_again_within_a_frame_is_a_new_press() -> void:
+	watch_signals(player)
+	_send(&"dash", true)
+	_ticks(30)
+	_send(&"dash", false)
+	_send(&"dash", true)
+	_ticks(30)
+	assert_signal_emit_count(player, "dashed", 2)
+
+
+func test_a_dash_key_held_since_the_run_before_does_not_dash() -> void:
+	Input.action_press(&"dash")
+	var next: Player = PLAYER.instantiate()
+	add_child_autofree(next)
+	next.set_physics_process(false)
+	next.set_process(false)
+	next._physics_process(tick)
+	assert_eq(next.dash.stamina.charges(), next.dash.stamina.max_charges)
+
+
 # --- drawn motion ---
 
 func test_everything_moves_on_every_rendered_frame_between_physics_ticks() -> void:
