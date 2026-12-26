@@ -19,6 +19,11 @@ const SCRIPTED_FLAG := "--scripted"
 
 var dir := ProjectSettings.globalize_path(RideCapture.capture_dir(OS.has_feature(PACKAGED_FEATURE)))
 
+## Where a ride goes, in this order, when it can't be written to `dir`.
+var spare_dirs: Array[String] = [
+	ProjectSettings.globalize_path("user://captures"), ProjectSettings.globalize_path("user://"), OS.get_temp_dir()]
+
+var _can_save := true
 var _main: MAIN_SCRIPT
 var _player: Player
 var _bacteria_root: Node
@@ -44,9 +49,7 @@ func _ready() -> void:
 	_main.run_ended.connect(_on_run_ended)
 	_main.child_entered_tree.connect(_on_main_child)
 	_bacteria_root.child_entered_tree.connect(_on_bacterium_spawned)
-	DirAccess.make_dir_recursive_absolute(dir)
-	if not FileAccess.file_exists(dir.path_join(".gdignore")):
-		FileAccess.open(dir.path_join(".gdignore"), FileAccess.WRITE).close()  # keep the editor out
+	_choose_dir()
 	_start_capture()
 	get_window().size_changed.connect(_on_window_resized)
 	RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
@@ -59,6 +62,15 @@ func _ready() -> void:
 		driver.player = _player
 		driver.finished.connect(get_tree().quit)
 		add_child(driver)
+
+
+## Moves to the first spare folder that can be written to when `dir` can't.
+func _choose_dir() -> void:
+	for candidate: String in [dir] + spare_dirs:
+		if RideCapture.can_write(candidate):
+			dir = candidate
+			return
+	_can_save = false
 
 
 func _physics_process(_delta: float) -> void:
@@ -84,6 +96,8 @@ func _now() -> float:
 
 
 func save_text() -> String:
+	if not _can_save:
+		return "This ride can't be recorded: nothing can be written to %s" % RideCapture.shown_path(dir, OS.get_name())
 	return "Recording this ride. It is saved when you close the game or restart, in %s" % RideCapture.shown_path(dir, OS.get_name())
 
 
@@ -105,13 +119,25 @@ func _start_capture() -> void:
 func _finish_capture() -> void:
 	if _capture == null:
 		return
-	var file := FileAccess.open(_path, FileAccess.WRITE)
-	file.store_string(_capture.to_json())
-	file.close()
-	var doc := _capture.to_dict()
-	print("RIDE_PROBE: wrote %d samples, %d shots, %d dashes, %d events -> %s" % [
-		_capture.sample_count(), doc.fires.size(), doc.dashes.size(), _capture.event_count(), _path])
+	if _save(_capture.to_json()):
+		var doc := _capture.to_dict()
+		print("RIDE_PROBE: wrote %d samples, %d shots, %d dashes, %d events -> %s" % [
+			_capture.sample_count(), doc.fires.size(), doc.dashes.size(), _capture.event_count(), _path])
+	else:
+		push_error("RIDE_PROBE: the ride could not be saved, neither to %s nor to a spare folder" % _path)
 	_capture = null
+
+
+## Writes to `_path`, or else to the first spare folder that takes it.
+func _save(json: String) -> bool:
+	if RideCapture.write_file(_path, json):
+		return true
+	for spare in spare_dirs:
+		var path := RideCapture.free_path(spare, _path.get_file().get_basename().trim_prefix("ride_"))
+		if RideCapture.write_file(path, json):
+			_path = path
+			return true
+	return false
 
 
 func _live_bacteria() -> int:
@@ -146,6 +172,8 @@ func _on_frame_drawn() -> void:
 
 
 func _on_window_resized() -> void:
+	if _capture == null:
+		return
 	_capture.add_window(_now(), DisplayServer.window_get_size())
 
 
