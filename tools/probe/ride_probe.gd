@@ -47,6 +47,8 @@ func _ready() -> void:
 
 func _start() -> void:
 	set_physics_process(true)
+	if OS.get_cmdline_user_args().has(RulePicker.SCRIPTED_FLAG):
+		FirstRun.over = true  # the opening is for a person, and marks the player's own file
 	_main = MAIN.instantiate() as MAIN_SCRIPT
 	_looks = Looks.new()
 	_looks.dress(_main)

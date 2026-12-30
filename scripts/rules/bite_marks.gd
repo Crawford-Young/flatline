@@ -12,6 +12,7 @@ const ARROW_SIZE := 16.0  ## px
 const EDGE := 24.0  ## px; a unit nearer the window's edge than this gets an arrow
 
 var watch := BiteWatch.new()
+var arrow_reach := ARROW_REACH  ## the OpeningGuide draws them in, clear of its line
 
 var _tissues: Array[Tissue] = []
 var _canvas := Control.new()
@@ -67,7 +68,7 @@ func marks() -> Array[Dictionary]:
 		var turn := Vector2(local.x, -local.y).normalized()
 		if turn == Vector2.ZERO:
 			turn = Vector2.RIGHT  # straight behind: either way round
-		out.append({"unit": unit, "at": window.get_center() + turn * ARROW_REACH * window.size.y, "turn": turn})
+		out.append({"unit": unit, "at": window.get_center() + turn * arrow_reach * window.size.y, "turn": turn})
 	return out
 
 

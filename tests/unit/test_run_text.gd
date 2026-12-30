@@ -59,5 +59,37 @@ func test_ammo_names_a_running_reload_instead_of_the_rounds() -> void:
 
 func test_end_reason_in_plain_words() -> void:
 	assert_eq(RunText.end_reason(RunState.EndReason.PLAYER_DEAD), "You died")
-	assert_eq(RunText.end_reason(RunState.EndReason.HYPOXIA), "Respiratory failure: blood oxygen too low")
+	assert_eq(RunText.end_reason(RunState.EndReason.HYPOXIA), "You ran out of oxygen")
 	assert_eq(RunText.end_reason(RunState.EndReason.NONE), "", "no reason while the run goes on")
+
+
+func test_the_cause_in_plain_words() -> void:
+	assert_eq(RunText.end_cause(RunState.EndReason.HYPOXIA, 0.756),
+		"Bacteria ate 75% of the lung tissue, and the tissue makes your oxygen.")
+	assert_eq(RunText.end_cause(RunState.EndReason.PLAYER_DEAD, 0.4), "Bacteria bit you until your health was gone.")
+	assert_eq(RunText.end_cause(RunState.EndReason.PLAYER_DEAD, 1.0),
+		"Bacteria ate all of the lung tissue, then came for you.")
+	assert_eq(RunText.end_cause(RunState.EndReason.NONE, 0.5), "")
+
+
+func test_one_thing_to_try_next_time() -> void:
+	var hypoxia := RunState.EndReason.HYPOXIA
+	var dead := RunState.EndReason.PLAYER_DEAD
+	assert_string_contains(RunText.end_tip(hypoxia, 0.6, true, true), "tissue being eaten first")
+	assert_string_contains(RunText.end_tip(hypoxia, 0.6, true, false), "dash (Left Shift)")
+	assert_string_contains(RunText.end_tip(dead, 0.2, true, true), "amber")
+	assert_eq(RunText.end_tip(dead, 1.0, true, true), RunText.end_tip(hypoxia, 1.0, true, true),
+		"whoever lost all the tissue first lost the run there")
+	for reason: RunState.EndReason in [hypoxia, dead]:
+		assert_string_contains(RunText.end_tip(reason, 0.5, false, false), "left mouse", "who never shot starts there")
+	assert_eq(RunText.end_tip(RunState.EndReason.NONE, 0.5, true, true), "")
+
+
+func test_every_line_of_the_opening_has_words_and_names_its_key() -> void:
+	for step: Opening.Step in Opening.SHOWN:
+		assert_ne(RunText.opening(step), "", Opening.Step.find_key(step))
+	assert_eq(RunText.opening(Opening.Step.NONE), "")
+	for pair: Array in [[Opening.Step.SWIM, "W A S D"], [Opening.Step.SWIM, "Space"], [Opening.Step.SWIM, "Ctrl"],
+			[Opening.Step.DASH, "Left Shift"], [Opening.Step.SHOOT, "left mouse"], [Opening.Step.RELOAD, "with R."]]:
+		assert_string_contains(RunText.opening(pair[0]), pair[1])
+	assert_string_contains(RunText.OPENING_SKIP, "H")

@@ -10,6 +10,7 @@ var looks: Looks
 
 
 func before_each() -> void:
+	FirstRun.over = true  # test_opening_guide has the first run
 	Looks.chosen = "now"
 	game = MAIN.instantiate()
 	looks = Looks.new()

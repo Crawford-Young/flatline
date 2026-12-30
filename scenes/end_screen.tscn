@@ -56,6 +56,13 @@ theme_override_font_sizes/font_size = 32
 text = "You died"
 horizontal_alignment = 1
 
+[node name="Cause" type="Label" parent="Center/Panel/Rows"]
+custom_minimum_size = Vector2(590, 0)
+layout_mode = 2
+text = "Bacteria bit you until your health was gone."
+horizontal_alignment = 1
+autowrap_mode = 3
+
 [node name="Caption" type="Label" parent="Center/Panel/Rows"]
 layout_mode = 2
 text = "Survived"
@@ -67,6 +74,13 @@ theme_override_constants/outline_size = 6
 theme_override_font_sizes/font_size = 72
 text = "0:00.0"
 horizontal_alignment = 1
+
+[node name="Tip" type="Label" parent="Center/Panel/Rows"]
+custom_minimum_size = Vector2(590, 0)
+layout_mode = 2
+text = "Next time: hold the left mouse button to shoot the bacteria."
+horizontal_alignment = 1
+autowrap_mode = 3
 
 [node name="Restart" type="Button" parent="Center/Panel/Rows"]
 custom_minimum_size = Vector2(240, 52)

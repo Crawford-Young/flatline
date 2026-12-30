@@ -19,6 +19,7 @@ var _last := {}  ## the numbers as they were a tick ago
 
 
 func _initialize() -> void:
+	FirstRun.over = true  # the opening is for a person, and marks the player's own file
 	watch.broken.connect(func(what: String) -> void: _run.faults.append(what))
 	root.add_child(watch)
 	root.add_child(bot)

@@ -14,6 +14,7 @@ func after_each() -> void:
 
 
 func _play(rules: String) -> void:
+	FirstRun.over = true  # test_opening_guide has the first run
 	RuleSet.chosen = rules
 	main = MAIN.instantiate()
 	var window := SubViewport.new()

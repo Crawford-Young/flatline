@@ -36,6 +36,10 @@ test-run *runs:
 autoplay seeds="5" *rest:
     node tools/run_check/autoplay.mjs "{{godot}}" {{seeds}} {{rest}}
 
+# a new player's first run as a sharp, a sloppy and an idle bot: the opening comes, goes, and stays away
+test-opening:
+    node tools/run_check/run-check.mjs "{{godot}}" --opening
+
 # open the editor
 edit:
     "{{godot}}" --path . -e

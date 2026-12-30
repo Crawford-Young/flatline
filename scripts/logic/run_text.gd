@@ -1,7 +1,9 @@
 class_name RunText
 extends RefCounted
-## The words and numbers the run HUD and the end screen show, kept node-free so the wording is
+## The words and numbers the run HUD, the first run's opening and the end screen show, kept node-free so the wording is
 ## pinned in tests.
+
+const OPENING_SKIP := "H: hide these tips"
 
 const TENTH_SLACK := 0.0001  ## tenths; absorbs float drift (2.3 s is 22.999... tenths) without rounding up
 
@@ -43,5 +45,49 @@ static func end_reason(reason: RunState.EndReason) -> String:
 		RunState.EndReason.PLAYER_DEAD:
 			return "You died"
 		RunState.EndReason.HYPOXIA:
-			return "Respiratory failure: blood oxygen too low"
+			return "You ran out of oxygen"
+	return ""
+
+
+## What killed the run. `eaten` is the share of the tissue's health that is gone.
+static func end_cause(reason: RunState.EndReason, eaten: float) -> String:
+	if reason == RunState.EndReason.HYPOXIA:
+		return "Bacteria ate %d%% of the lung tissue, and the tissue makes your oxygen." % floori(eaten * 100.0)
+	if reason == RunState.EndReason.PLAYER_DEAD:
+		if eaten >= 1.0:
+			return "Bacteria ate all of the lung tissue, then came for you."
+		return "Bacteria bit you until your health was gone."
+	return ""
+
+
+## One thing to try next time: the first of these that the run, or its player, went without.
+static func end_tip(reason: RunState.EndReason, eaten: float, has_fired: bool, has_dashed: bool) -> String:
+	if reason == RunState.EndReason.NONE:
+		return ""
+	if not has_fired:
+		return "Next time: hold the left mouse button to shoot the bacteria."
+	if reason == RunState.EndReason.PLAYER_DEAD and eaten < 1.0:
+		return "Next time: when a bacterium near you turns amber, dash away (Left Shift). It is about to bite."
+	if not has_dashed:
+		return "Next time: dash (Left Shift) to reach the tissue being eaten sooner."
+	return "Next time: go to the tissue being eaten first, even when other bacteria are closer."
+
+
+static func opening(step: Opening.Step) -> String:
+	match step:
+		Opening.Step.GOAL:
+			return "You are a white blood cell. Keep the bacteria off the lung tissue."
+		Opening.Step.SWIM:
+			return "Swim with W A S D, toward where you look.\nSpace goes up, Ctrl goes down."
+		Opening.Step.SHOOT:
+			return "Shoot bacteria with the left mouse button. Hold it to keep firing."
+		Opening.Step.DASH:
+			return "Dash with Left Shift: away from a bite, or to far tissue faster."
+		Opening.Step.RELOAD:
+			return "Reload with R. An empty gun reloads by itself."
+		Opening.Step.TISSUE:
+			return "Bacteria are eating lung tissue, at the yellow mark.\n" + \
+				"Tissue makes your oxygen. When that is gone, the run is over."
+		Opening.Step.OXYGEN:
+			return "Your oxygen is falling: too much tissue has been eaten.\nSave what is left, or the run ends."
 	return ""

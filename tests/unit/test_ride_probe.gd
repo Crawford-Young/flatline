@@ -13,6 +13,7 @@ var probe: Node
 
 
 func before_each() -> void:
+	FirstRun.over = true  # test_opening_guide has the first run
 	probe = PROBE.instantiate()
 	probe.dir = ProjectSettings.globalize_path(DIR)
 	probe.spare_dirs = [ProjectSettings.globalize_path(SPARE)] as Array[String]
