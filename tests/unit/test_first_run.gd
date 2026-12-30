@@ -37,6 +37,12 @@ func test_a_launch_that_did_not_finish_it_is_followed_by_another_first_run() -> 
 	assert_true(FirstRun.is_first())
 
 
+func test_a_game_played_without_the_opening_leaves_no_file() -> void:
+	FirstRun.over = true
+	FirstRun.finish()
+	assert_false(FileAccess.file_exists(FirstRun.file))
+
+
 func test_when_it_cannot_be_saved_a_restart_still_does_not_show_it_again() -> void:
 	FirstRun.file = "user://no_such_folder/seen"
 	FirstRun.finish()

@@ -66,6 +66,11 @@ func test_the_survival_time_is_the_biggest_text() -> void:
 		assert_gt(time_size, _label(label_name).get_theme_font_size("font_size"), "bigger than %s" % label_name)
 
 
+func test_the_cause_and_the_tip_are_big_enough_to_read() -> void:
+	for label_name in ["Cause", "Tip"]:
+		assert_gte(_label(label_name).get_theme_font_size("font_size"), 20)
+
+
 func test_restart_is_the_only_button() -> void:
 	assert_eq(screen.find_children("*", "BaseButton", true, false).size(), 1, "Restart only, no Quit")
 

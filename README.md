@@ -98,6 +98,7 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just import` | Import assets; run it after adding or changing one |
 | `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
+| `just test-paint` | Linux only: check in a virtual window (`xvfb-run`) that the opening's ring and arrow are really painted |
 | `just test-export` | Linux only: export the game, let the exported program play the scripted ride in a virtual window (`xvfb-run`), and analyze what it recorded |
 
 The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`; a line at the bottom of the screen names the folder for the first 8 seconds. If nothing can be written there, the ride goes to the game's data folder or the temp folder instead, and the line says so when that is known at the start. A ride is lost if every folder fails, or if the program crashes or is killed. Nothing is sent anywhere.

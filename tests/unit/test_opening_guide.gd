@@ -103,7 +103,8 @@ func test_the_first_run_opens_with_the_goal() -> void:
 func test_swimming_takes_the_swim_line_away() -> void:
 	_wait(Opening.SHOWN[Opening.Step.GOAL] + 2.0 * Opening.GAP)
 	assert_eq(_step(), Opening.Step.SWIM)
-	_wait(1.0)
+	_wait(Opening.SWIM_TIME + 1.0)
+	assert_eq(_step(), Opening.Step.SWIM)
 	assert_false(_guide().opening.is_done(), "nobody is swimming")
 	_player().wish_dir = Vector3.FORWARD
 	_wait(Opening.SWIM_TIME + Opening.DONE_TIME + 2.0 * tick)
@@ -136,10 +137,10 @@ func test_a_line_done_turns_green_before_it_goes() -> void:
 
 func test_a_bacterium_too_far_to_make_out_does_not_bring_up_shooting() -> void:
 	_get_going()
-	_bacterium_ahead(OpeningGuide.SIGHT + 1.0)
+	_bacterium_ahead(46.0)
 	_wait(tick)
 	assert_eq(_step(), Opening.Step.NONE)
-	_bacterium_ahead(OpeningGuide.SIGHT - 1.0)
+	_bacterium_ahead(44.0)
 	_wait(tick)
 	assert_eq(_step(), Opening.Step.SHOOT)
 
@@ -160,7 +161,7 @@ func test_a_bacterium_that_comes_for_the_player_brings_up_dashing_and_a_dash_tak
 func test_a_magazine_running_low_brings_up_reloading_and_only_the_key_takes_it_away() -> void:
 	_get_going()
 	var weapon := _player().weapon
-	while weapon.rounds_left() > OpeningGuide.LOW_ROUNDS:
+	while weapon.rounds_left() > 8:  # of 20
 		assert_eq(_step(), Opening.Step.NONE)
 		weapon.try_fire()
 		weapon.tick(1.0)
@@ -234,6 +235,37 @@ func test_the_pointer_is_a_ring_in_view_and_an_arrow_toward_it_otherwise() -> vo
 		assert_true(Rect2(Vector2.ZERO, WINDOW).has_point(mark.at))
 
 
+func test_the_ring_goes_round_the_tissue_and_never_gets_too_small_to_see() -> void:
+	_get_going()
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	var camera := window.get_camera_3d()
+	for far: float in [10.0, 20.0]:
+		var at := camera.global_position - camera.global_basis.z * far
+		_guide().place = at
+		var side := camera.unproject_position(at + camera.global_basis.x * OpeningGuide.RING_RADIUS)
+		assert_almost_eq(_guide().pointer().ring, side.distance_to(camera.unproject_position(at)), 1.0, "%d m" % far)
+	_guide().place = camera.global_position - camera.global_basis.z * 200.0
+	assert_eq(_guide().pointer().ring, OpeningGuide.RING_MIN)
+
+
+func test_a_place_too_near_the_edge_for_a_whole_ring_gets_an_arrow_and_a_near_one_a_ring() -> void:
+	_get_going()
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	await wait_process_frames(2)
+	var camera := window.get_camera_3d()
+	_guide().place = camera.project_position(Vector2(WINDOW.x - 10, WINDOW.y / 2.0), 20.0)
+	assert_true(_guide().pointer().has("turn"))
+	_guide().place = camera.global_position - camera.global_basis.z * 3.0
+	assert_true(_guide().pointer().has("ring"), "however big it is, right in front of the player")
+
+
+func test_the_pointer_follows_the_camera_without_lag() -> void:
+	assert_gt(_guide().process_priority, _player().get_node("CameraPivot").process_priority)
+	assert_gt(_guide().process_priority, _player().process_priority)
+
+
 func test_the_arrow_to_a_place_behind_says_which_way_to_turn_round() -> void:
 	_get_going()
 	_tissue(0).apply_damage(1.0)
@@ -299,7 +331,7 @@ func test_the_mark_is_drawn() -> void:
 
 func test_falling_oxygen_is_explained_and_its_bar_pointed_at() -> void:
 	_get_going()
-	main.oxygen.level = OpeningGuide.FALLING - 0.1
+	main.oxygen.level = 98.9  # it has only just begun
 	_wait(tick)
 	assert_eq(_step(), Opening.Step.OXYGEN)
 	await wait_process_frames(2)
@@ -312,7 +344,8 @@ func test_falling_oxygen_is_explained_and_its_bar_pointed_at() -> void:
 
 
 func test_no_line_reaches_the_crosshair_the_hud_or_the_edge() -> void:
-	for size: Vector2i in [WINDOW, Vector2i(1920, 1080), Vector2i(900, 700), Vector2i(1024, 576), Vector2i(640, 400)]:
+	for size: Vector2i in [WINDOW, Vector2i(1920, 1080), Vector2i(900, 700), Vector2i(1024, 576), Vector2i(640, 400),
+			Vector2i(600, 900)]:
 		window.size = size
 		for step: Opening.Step in Opening.SHOWN:
 			_guide().opening.step = step
@@ -328,6 +361,13 @@ func test_no_line_reaches_the_crosshair_the_hud_or_the_edge() -> void:
 
 func test_the_text_is_big_enough_and_ignores_the_mouse() -> void:
 	assert_gte(_guide().line.get_theme_font_size("font_size"), 20)
+	assert_gte(_guide().skip_line.get_theme_font_size("font_size"), 14)
+	var back: StyleBoxFlat = _guide().panel.get_theme_stylebox("panel")
+	assert_gte(back.bg_color.a, 0.7, "dark behind it, whatever it lies over")
+	assert_lt(back.bg_color.get_luminance(), 0.1)
+	for label: Label in [_guide().line, _guide().skip_line]:
+		assert_gt(label.get_theme_constant("outline_size"), 0)
+		assert_eq(label.get_theme_color("font_outline_color"), Color.BLACK)
 	for control: Control in _guide().find_children("*", "Control", true, false):
 		assert_eq(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, control.name)
 

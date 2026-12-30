@@ -70,8 +70,16 @@ func test_a_person_gets_the_opening_and_a_scripted_ride_does_not() -> void:
 		ride.dir = probe.dir
 		ride.spare_dirs = probe.spare_dirs
 		ride.is_scripted = is_scripted
-		add_child(ride)
+		var window := SubViewport.new()  # the headless one is too small to lay anything out
+		window.size = Vector2i(1280, 720)
+		add_child_autofree(window)
+		window.add_child(ride)
 		assert_eq(ride.find_child("OpeningGuide", true, false) != null, not is_scripted)
+		if not is_scripted:
+			await wait_process_frames(2)
+			var panel: Control = ride.find_child("OpeningGuide", true, false).panel
+			assert_true(panel.visible)
+			assert_false(panel.get_global_rect().intersects(ride.get_node("SaveNote/Text").get_global_rect()))
 		ride.free()
 	FirstRun.file = file
 

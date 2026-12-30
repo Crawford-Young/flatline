@@ -700,6 +700,13 @@ func test_the_end_screen_knows_what_the_player_did_and_lost() -> void:
 	assert_eq(_end_text("Tip"), RunText.end_tip(RunState.EndReason.HYPOXIA, 1.0 / 12.0, true, true))
 
 
+func test_the_end_screen_tells_shooting_from_dashing() -> void:
+	_hold_waves()
+	_player().fired.emit(Vector3.ZERO, Vector3.FORWARD)
+	main._end(RunState.EndReason.HYPOXIA)
+	assert_eq(_end_text("Tip"), RunText.end_tip(RunState.EndReason.HYPOXIA, 0.0, true, false))
+
+
 func test_restart_reloads_the_running_scene_by_default() -> void:
 	assert_eq(main.reload_scene, Callable(main.get_tree(), &"reload_current_scene"),
 		"main.tscn or the ride probe around it starts over as a fresh launch")

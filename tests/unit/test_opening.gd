@@ -68,6 +68,16 @@ func test_nobody_has_to_do_it() -> void:
 		assert_eq(opening.step, Opening.Step.NONE, "%s went by itself" % Opening.Step.find_key(step))
 
 
+func test_the_times_let_a_person_read_and_see() -> void:
+	for step: Opening.Step in Opening.SHOWN:
+		var words := RunText.opening(step).split(" ").size()
+		assert_between(Opening.SHOWN[step], words / 4.0, 10.0, Opening.Step.find_key(step))
+	assert_gte(Opening.LEAST, 4.0, "a control's line cut short was still read")
+	assert_gte(Opening.SWIM_TIME, 2.0, "a tap is not swimming")
+	assert_gte(Opening.DONE_TIME, 0.8)
+	assert_gte(Opening.GAP, 0.4)
+
+
 func test_a_line_waits_until_it_is_useful() -> void:
 	_get_going()
 	_run(60.0)
@@ -90,8 +100,17 @@ func test_the_first_bite_cuts_a_control_short_but_leaves_time_to_read_it() -> vo
 	assert_eq(opening.step, Opening.Step.SHOOT, "not read yet")
 	_run(1.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.TISSUE)
+	_run(Opening.SHOWN[Opening.Step.TISSUE] - 1.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	assert_eq(opening.step, Opening.Step.TISSUE, "it has all its own time")
 	_run(20.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.NONE, "each line comes up once")
+
+
+func test_the_falling_oxygen_cuts_a_control_short_too() -> void:
+	_get_going()
+	_run(1.0, [Opening.Step.SHOOT])
+	_run(Opening.LEAST, [Opening.Step.SHOOT, Opening.Step.OXYGEN])
+	assert_eq(opening.step, Opening.Step.OXYGEN)
 
 
 func test_a_first_bite_at_six_seconds_leaves_time_to_learn_swimming() -> void:
@@ -176,8 +195,10 @@ func test_it_is_taught_once_the_first_bite_has_been_explained() -> void:
 
 func test_skipping_ends_all_of_it() -> void:
 	_run(1.0)
+	opening.did(Opening.Step.GOAL)
 	opening.skip()
 	assert_eq(opening.step, Opening.Step.NONE)
+	assert_false(opening.is_done())
 	assert_true(opening.is_taught())
 	assert_true(opening.is_over())
 	_run(20.0, [Opening.Step.SHOOT, Opening.Step.TISSUE, Opening.Step.OXYGEN])

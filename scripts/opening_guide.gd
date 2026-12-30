@@ -75,8 +75,7 @@ func _process(_delta: float) -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed(&"skip_opening") and not opening.is_over():
-		get_viewport().set_input_as_handled()
+	if event.is_action_pressed(&"skip_opening"):
 		_skip()
 
 
@@ -149,7 +148,6 @@ func _beside_the_oxygen() -> Dictionary:
 
 func _skip() -> void:
 	opening.skip()
-	FirstRun.finish()
 	show_step()
 
 

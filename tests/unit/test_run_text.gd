@@ -95,6 +95,12 @@ func test_every_line_of_the_opening_has_words_and_names_its_key() -> void:
 	assert_string_contains(RunText.OPENING_SKIP, "H")
 
 
+func test_the_opening_says_what_you_are_what_you_protect_and_why_oxygen_falls() -> void:
+	assert_string_contains(RunText.opening(Opening.Step.GOAL), "You are a white blood cell")
+	assert_string_contains(RunText.opening(Opening.Step.GOAL), "Keep the bacteria off the lung tissue")
+	assert_string_contains(RunText.opening(Opening.Step.OXYGEN), "Your oxygen is falling: too much tissue has been eaten")
+
+
 func test_the_first_bite_says_that_oxygen_ends_the_run() -> void:
 	assert_string_contains(RunText.opening(Opening.Step.TISSUE), "Tissue makes your oxygen")
 	assert_string_contains(RunText.opening(Opening.Step.TISSUE), "When the oxygen is gone, the run is over")
