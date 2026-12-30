@@ -1,4 +1,4 @@
-// node --test tools/run_check/ — checks autoplay-table.mjs against hand-built runs with known answers.
+// just test-probe — checks autoplay-table.mjs against hand-built runs with known answers.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { isFatal, median, problemsIn, spread, table } from './autoplay-table.mjs';
@@ -7,7 +7,7 @@ const wave = (more = {}) => ({
   size: 5, start: 2, alive: 12, tissue_bites: 10, player_bites: 0, units_lost: 1, oxygen: 100, health: 100, peak: 4, cleared: 20, ...more,
 });
 const run = (more = {}) => ({
-  player: 'sharp', seed: 1, shots: 100, hits: 50, dashes: 0, faults: [], unnoticed_bites: 2, forgotten_bites: 1, target_bites: 1,
+  player: 'sharp', rules: 'now', healed: 0, seed: 1, shots: 100, hits: 50, dashes: 0, faults: [], unnoticed_bites: 2, forgotten_bites: 1, target_bites: 1,
   other_bites: 0, drain: { 5: 10, 6: 20, 12: 70 }, gain: 0, end: 'HYPOXIA', time: 200, wave: 6, kills: 50, peak: 9,
   health: 100, oxygen: 0, wounds: [10, 20, 30, 40, 55, 60], waves: [wave()], ...more,
 });
@@ -46,13 +46,14 @@ test('only a script error ends a run early', () => {
 test('the players table: hit rate over all shots, and how runs ended', () => {
   const runs = [run(), run({ shots: 300, hits: 50, time: 220, health: 90, end: 'PLAYER_DEAD' })];
   assert.deepEqual(row(table(runs, ['sharp']), 'Middle run', 'sharp'), [
-    'sharp', '2', 'oxygen 1, health 1', '210 (200–220)', '6', '50', '25%', '5 (0–10)', '55',
+    'sharp', '2', 'oxygen 1, health 1', '210 (200–220)', '6', '50', '25%', '5 (0–10)', '55', '0',
   ]);
+  assert.match(table(runs, ['sharp']), /^Rules: now\./);
 });
 
 test('a run that never loses the fifth unit is counted apart', () => {
   const runs = [run(), run({ wounds: [10, 20], end: 'NONE' })];
-  assert.equal(row(table(runs, ['sharp']), 'Middle run', 'sharp').at(-1), '55, in 1 of 2');
+  assert.equal(row(table(runs, ['sharp']), 'Middle run', 'sharp').at(-2), '55, in 1 of 2');
 });
 
 test('bites and oxygen as shares', () => {

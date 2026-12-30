@@ -27,7 +27,8 @@ func before_each() -> void:
 
 
 func _capture(tick_hz: int, started: String, aggro_radius: float) -> RideCapture:
-	return RideCapture.new(swim, weapon, dash, tick_hz, started, waves, tissue, oxygen, player_health, aggro_radius)
+	return RideCapture.new(swim, weapon, dash, tick_hz, started, waves, tissue, oxygen, player_health, aggro_radius,
+		RuleSet.current())
 
 
 func _sample(t: float) -> void:
@@ -84,8 +85,17 @@ func test_header_records_run_tunables_in_effect() -> void:
 	assert_eq(h.player, {"max_health": 80.0})
 
 
-func test_format_version_is_six_with_dashes_and_events() -> void:
-	assert_eq(capture.to_dict().header.version, 6)
+func test_header_names_the_rules_played_and_their_numbers() -> void:
+	RuleSet.chosen = "mark"
+	var rules: Dictionary = _capture(60, "x", 8.0).to_dict().header.rules
+	RuleSet.chosen = RuleSet.TODAY
+	var played: Dictionary = RuleSet.SETS.mark
+	assert_eq(rules, {"name": "mark", "heals": played.heals, "wave_limit": played.wave_limit, "marks_bites": true})
+	assert_eq(capture.to_dict().header.rules, {"name": "now", "heals": 0, "wave_limit": 0.0, "marks_bites": false})
+
+
+func test_format_version_is_eight_with_dashes_and_events() -> void:
+	assert_eq(capture.to_dict().header.version, 8)
 	assert_eq(capture.to_dict().dashes.size(), 0)
 	assert_eq(capture.to_dict().events.size(), 0)
 
@@ -120,6 +130,7 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 	capture.add_player_damage(5.0, 10.0, 90.0)
 	capture.add_tissue_damage(6.0, 4, 10.0, 40.0)
 	capture.add_tissue_death(7.0, 4)
+	capture.add_tissue_healed(7.5, 4)
 	capture.add_run_end(8.0, "PLAYER_DEAD", 7.5)
 	capture.add_window(9.0, Vector2i(2560, 1440))
 	assert_eq(capture.to_dict().events, [
@@ -132,6 +143,7 @@ func test_run_events_record_time_type_and_payload_in_order() -> void:
 		{"t": 5.0, "type": "player_damage", "amount": 10.0, "health": 90.0},
 		{"t": 6.0, "type": "tissue_damage", "unit": 4, "amount": 10.0, "health": 40.0},
 		{"t": 7.0, "type": "tissue_death", "unit": 4},
+		{"t": 7.5, "type": "tissue_healed", "unit": 4},
 		{"t": 8.0, "type": "run_end", "reason": "PLAYER_DEAD", "survival_time": 7.5},
 		{"t": 9.0, "type": "window", "size": [2560, 1440]},
 	])

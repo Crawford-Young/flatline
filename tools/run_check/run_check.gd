@@ -36,6 +36,7 @@ var _failed := false
 
 
 func _initialize() -> void:
+	FirstRun.over = true  # the opening is for a person, and marks the player's own file
 	_read_arguments()
 	watch.broken.connect(func(what: String) -> void: _problems.append(what))
 	root.add_child(watch)

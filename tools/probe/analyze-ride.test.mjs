@@ -1,4 +1,4 @@
-// node --test tools/probe/ — checks analyze-ride.mjs against hand-built captures with known answers.
+// just test-probe — checks analyze-ride.mjs against hand-built captures with known answers.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { analyze, formatReport } from "./analyze-ride.mjs";
@@ -286,6 +286,8 @@ test("tissue deaths with their times and tissue alive at the end", () => {
   assert.equal(r.run.tissueAlive, 10);
   assert.match(formatReport(r), /tissue lost\s+2 of 12: #4 at 3\.25 s, #7 at 6\.50 s; 10 alive at the end/);
   assert.match(formatReport(analyze(runCapture(10))), /tissue lost\s+0 of 12; 12 alive at the end/);
+  const again = analyze(runCapture(10, [events[0], { t: 4, type: "tissue_healed", unit: 4 }, { ...events[0], t: 9 }]));
+  assert.match(formatReport(again), /tissue lost\s+2 times \(12 units\): #4 at 3\.25 s, #4 at 9\.00 s; /, "a healed unit can die again");
 });
 
 test("oxygen minimum and final level, and peak live bacteria", () => {
@@ -489,6 +491,33 @@ test("v6: GPU and CPU render times read the same way, without missing readings a
     "GPU time           median 3.00 ms, 95% within 8.00, 99% within 34.00, worst 34.00; 3 of 98 over 16.7 ms, 2 over 33.3 ms");
   assert.equal(line(r, "CPU render time"),
     "CPU render time    median 1.50 ms, 95% within 1.50, 99% within 1.50, worst 1.50; 0 of 100 over 16.7 ms, 0 over 33.3 ms");
+});
+
+test("v7: GPU times apart for each look, without the late ones after a switch", () => {
+  const gpu = [...Array(20).fill(2000), ...Array(20).fill(5000), ...Array(20).fill(3000)];
+  const look = (name, frame) => ({ t: frame / 60, type: "look", look: name, frame });
+  const capture = v6Capture({ frame_us: Array(60).fill(6944), cpu_us: Array(60).fill(1000), gpu_us: gpu },
+    { events: [look("now", 0), look("b", 20), look("now", 40)] });
+  assert.equal(analyze(capture).frames.looks, null, "a v6 capture has none");
+  capture.header.version = 7;
+  const { looks } = analyze(capture).frames;
+  assert.deepEqual(looks.map((l) => [l.look, l.gpu.count, l.gpu.median, l.gpu.worst]), [["now", 24, 2, 3], ["b", 12, 5, 5]]);
+  assert.match(formatReport(analyze(capture)), /in look b .*median 5\.00 ms/);
+});
+
+test("v8: the rules and looks played, and what healed; older files say there was no choice", () => {
+  const cap = v6Capture({ frame_us: [], cpu_us: [], gpu_us: [] }, { events: [
+    { t: 0, type: "look", look: "a", frame: 0 }, { t: 40, type: "tissue_healed", unit: 3 }, { t: 41.5, type: "look", look: "b", frame: 9 }] });
+  assert.match(line(analyze(cap), "rules"), /today's \(no choice before format v8\)/);
+  assert.match(line(analyze(cap), "look"), /today's \(no choice before format v7\)/);
+  assert.equal(line(analyze(runCapture(10)), "tissue healed"), undefined);
+  cap.header.version = 8;
+  cap.header.rules = { name: "mark", heals: 2, wave_limit: 75, marks_bites: true };
+  assert.equal(line(analyze(cap), "rules"), "rules              mark: heals 2 a clearing, the next wave once cleared or 75 s after the last, bites marked");
+  assert.equal(line(analyze(cap), "look"), "look               a from 0.0 s, b from 41.5 s");
+  assert.equal(line(analyze(cap), "tissue healed"), "tissue healed      #3 at 40.00 s");
+  cap.header.rules = { name: "now", heals: 0, wave_limit: 0, marks_bites: false };
+  assert.match(line(analyze(cap), "rules"), /now: heals 0 a clearing, each wave waits for the last, bites not marked/);
 });
 
 test("v6: the card and the window, with the sizes it was changed to", () => {

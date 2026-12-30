@@ -42,3 +42,11 @@ func test_negative_or_zero_damage_ignored() -> void:
 
 func test_default_max_health() -> void:
 	assert_eq(Health.new().max_health, Health.DEFAULT_MAX)
+
+
+func test_restore_fills_it_up_from_death_too() -> void:
+	var h := Health.new(50.0)
+	h.damage(50.0)
+	h.restore()
+	assert_eq(h.current, 50.0)
+	assert_false(h.is_dead())

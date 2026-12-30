@@ -6,6 +6,8 @@ extends Node3D
 ## and turns pale as it is eaten; dead tissue is pale grey, unlit and collapsed into the wall. It has
 ## no collision: shots, the camera arm and bacteria pass through to the wall behind.
 
+signal bitten  ## after the bite has counted
+
 const BITE_OFFSET := 1.2  ## m in front of the dome centre (local -Z) a bacterium is sent to
 const ALIVE_COLOR := Color(0.95, 0.12, 0.2)  ## full health: bright arterial red
 const DEAD_COLOR := Color(0.8, 0.76, 0.7)  ## dead: pale grey, apart from the wall in a healthy or dying lung
@@ -28,17 +30,24 @@ func setup(tissue_field: TissueField, unit_index: int) -> void:
 
 
 func _ready() -> void:
-	# Own copy so one unit's state does not repaint every instance sharing the scene's material.
+	wear_skin()
+
+
+## Takes its surface from the drawn shape's material: its own copy, so one unit's state does not repaint
+## every instance sharing that material. Call it again after giving the shape another.
+func wear_skin() -> void:
+	_visual.material_override = null
 	_material = _visual.get_active_material(0).duplicate()
 	_visual.material_override = _material
-	_show()
+	show_health()
 
 
 func apply_damage(amount: float, _direction := Vector3.ZERO) -> void:
 	if field == null:
 		return
 	field.damage(index, amount)
-	_show()
+	show_health()
+	bitten.emit()
 
 
 ## Health left in its unit, 0..1 (0 when not bound to a field).
@@ -53,7 +62,7 @@ func bite_point() -> Vector3:
 	return global_transform * (Vector3.FORWARD * BITE_OFFSET)
 
 
-func _show() -> void:
+func show_health() -> void:
 	var fraction := health_fraction()
 	_material.albedo_color = DEAD_COLOR.lerp(ALIVE_COLOR, fraction)
 	_material.emission = ALIVE_COLOR

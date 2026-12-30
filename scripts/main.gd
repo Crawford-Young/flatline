@@ -6,9 +6,12 @@ extends Node3D
 ## ends the run once, on the player's death or hypoxia. After the end nothing spawns, bites or
 ## steers and the player stops responding; the tree is never paused (the ride probe keeps running).
 ## The falling oxygen also shows: Hypoxia turns it into a loss that the arena and the HypoxiaView draw.
+## The rules it plays by are RuleSet's chosen ones: today's, unless a scene that asks has picked others.
 ## The RunHud shows the HUD reads every frame; at the end the EndScreen comes up, and its Restart
 ## reloads the running scene (main.tscn, or the ride probe around it), a fresh launch.
+## A new player's first run also gets the OpeningGuide, which only watches.
 
+signal tissue_healed(index: int)
 signal run_ended(reason: RunState.EndReason, survival_time: float)
 
 const BACTERIUM := preload("res://scenes/bacterium.tscn")
@@ -25,6 +28,7 @@ const SPAWN_TURN_DEG := Vector3(115.0, 260.0, 0.0)  ## spread turn that keeps ev
 const SPAWN_MIN_PLAYER_DISTANCE := 12.0  ## m; never spawn on the player (beyond aggro, so it goes for tissue)
 const SPAWN_SEPARATION := 2.0  ## m; a point is taken while any bacterium is nearer than this
 
+var rules := RuleSet.current()
 var tissue_field := TissueField.new()
 var wave_director := WaveDirector.new()
 var oxygen := Oxygen.new()
@@ -36,6 +40,8 @@ var _bacteria: Array[Bacterium] = []
 var _spawn_points: Array[Vector3] = []
 var _spawn_cursor := 0
 var _pending_spawns := 0
+var _has_fired := false
+var _has_dashed := false
 
 ## What Restart calls; the tree's reload_current_scene (tests swap it, a reload under GUT would
 ## replace the test runner).
@@ -55,13 +61,27 @@ var reload_scene: Callable
 func _ready() -> void:
 	_player.place(_spawn.global_position)
 	_player.died.connect(_on_player_died)
+	_player.fired.connect(func(_origin: Vector3, _direction: Vector3) -> void: _has_fired = true)
+	_player.dashed.connect(func(_origin: Vector3, _direction: Vector3) -> void: _has_dashed = true)
 	var centre := _chamber.global_position
 	_place_tissue(centre)
 	for direction in SphereSpread.directions(SPAWN_POINT_COUNT, _turn(SPAWN_TURN_DEG)):
 		_spawn_points.append(centre + direction * SPAWN_RADIUS)
+	wave_director.wave_limit = rules.wave_limit
+	wave_director.cleared.connect(_on_wave_cleared)
+	if rules.marks_bites:
+		var bite_marks := BiteMarks.new()
+		bite_marks.name = "BiteMarks"
+		bite_marks.setup(_tissues)
+		add_child(bite_marks)
 	reload_scene = get_tree().reload_current_scene
 	_end_screen.restart_requested.connect(restart)
 	_show_hud()
+	if FirstRun.is_first():
+		var guide := OpeningGuide.new()
+		guide.name = "OpeningGuide"
+		guide.watch(self)
+		add_child(guide)
 
 
 func _process(delta: float) -> void:
@@ -177,7 +197,9 @@ func _end(reason: RunState.EndReason) -> void:
 	for bacterium in _bacteria:
 		bacterium.clear_target()
 	_player.stop()
-	_end_screen.show_end(reason, run_state.elapsed)
+	var eaten := 1.0 - tissue_field.healthy_fraction()
+	_end_screen.show_end(reason, run_state.elapsed, RunText.end_cause(reason, eaten),
+		RunText.end_tip(reason, eaten, _has_fired, _has_dashed))
 	run_ended.emit(reason, run_state.elapsed)
 
 
@@ -194,6 +216,16 @@ func _show_hud() -> void:
 
 func _on_player_died() -> void:
 	_end(RunState.EndReason.PLAYER_DEAD)
+
+
+func _on_wave_cleared() -> void:
+	if run_state.is_ended():
+		return  # a shot still in flight at the end killed the last one
+	for i in rules.heals:
+		var healed := tissue_field.heal_worst()
+		if healed >= 0:
+			_tissues[healed].show_health()
+			tissue_healed.emit(healed)
 
 
 func _on_bacterium_died(bacterium: Bacterium) -> void:

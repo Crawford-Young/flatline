@@ -37,13 +37,15 @@ func test_hidden_until_the_run_ends() -> void:
 
 
 func test_after_death_shows_the_time_the_reason_and_restart() -> void:
-	screen.show_end(RunState.EndReason.PLAYER_DEAD, 75.25)
+	screen.show_end(RunState.EndReason.PLAYER_DEAD, 75.25, "Why it ended.", "What to try.")
 	assert_true(screen.visible)
-	for label_name in ["Reason", "Caption", "Time"]:
+	for label_name in ["Reason", "Cause", "Caption", "Time", "Tip"]:
 		assert_not_null(_label(label_name), "%s is a label" % label_name)
 		if _label(label_name) != null:
 			assert_true(_label(label_name).is_visible_in_tree(), "%s is shown" % label_name)
 	assert_eq(_label("Reason").text, "You died")
+	assert_eq(_label("Cause").text, "Why it ended.")
+	assert_eq(_label("Tip").text, "What to try.")
 	assert_eq(_label("Caption").text, "Survived")
 	assert_eq(_label("Time").text, "1:15.2")
 	assert_not_null(_button())
@@ -53,14 +55,14 @@ func test_after_death_shows_the_time_the_reason_and_restart() -> void:
 
 
 func test_after_hypoxia_names_the_oxygen() -> void:
-	screen.show_end(RunState.EndReason.HYPOXIA, 12.0)
-	assert_eq(_label("Reason").text, "Respiratory failure: blood oxygen too low")
+	screen.show_end(RunState.EndReason.HYPOXIA, 12.0, "", "")
+	assert_eq(_label("Reason").text, "You ran out of oxygen")
 	assert_eq(_label("Time").text, "0:12.0")
 
 
 func test_the_survival_time_is_the_biggest_text() -> void:
 	var time_size := _label("Time").get_theme_font_size("font_size")
-	for label_name in ["Reason", "Caption"]:
+	for label_name in ["Reason", "Cause", "Caption", "Tip"]:
 		assert_gt(time_size, _label(label_name).get_theme_font_size("font_size"), "bigger than %s" % label_name)
 
 
@@ -70,7 +72,7 @@ func test_restart_is_the_only_button() -> void:
 
 func test_a_press_left_over_from_the_run_does_not_restart() -> void:
 	screen._process(EndScreen.RESTART_DELAY)  # time before the end does not count
-	screen.show_end(RunState.EndReason.HYPOXIA, 5.0)
+	screen.show_end(RunState.EndReason.HYPOXIA, 5.0, "", "")
 	watch_signals(screen)
 	_press_r()
 	_button().pressed.emit()
@@ -84,7 +86,7 @@ func test_a_press_left_over_from_the_run_does_not_restart() -> void:
 
 
 func test_the_button_asks_for_a_restart_once() -> void:
-	screen.show_end(RunState.EndReason.PLAYER_DEAD, 5.0)
+	screen.show_end(RunState.EndReason.PLAYER_DEAD, 5.0, "", "")
 	screen._process(EndScreen.RESTART_DELAY)
 	watch_signals(screen)
 	_button().pressed.emit()
@@ -93,7 +95,7 @@ func test_the_button_asks_for_a_restart_once() -> void:
 
 
 func test_r_asks_for_a_restart_once_the_run_is_over() -> void:
-	screen.show_end(RunState.EndReason.HYPOXIA, 5.0)
+	screen.show_end(RunState.EndReason.HYPOXIA, 5.0, "", "")
 	screen._process(EndScreen.RESTART_DELAY)
 	watch_signals(screen)
 	_press_r()

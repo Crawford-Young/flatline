@@ -47,3 +47,16 @@ func test_health_of_exposes_unit_health() -> void:
 	t.damage(0, 3.0)
 	assert_eq(t.health_of(0).current, 7.0)
 	assert_eq(t.health_of(1).current, 10.0)
+
+
+func test_heal_worst_takes_the_dead_first_then_the_most_hurt() -> void:
+	var field := TissueField.new(4, 100.0)
+	field.damage(0, 30.0)
+	field.damage(2, 100.0)
+	field.damage(3, 60.0)
+	assert_eq(field.heal_worst(), 2)
+	assert_eq(field.health_of(2).current, 100.0)
+	assert_eq(field.heal_worst(), 3)
+	assert_eq(field.heal_worst(), 0)
+	assert_eq(field.heal_worst(), -1, "none is hurt")
+	assert_eq(field.healthy_fraction(), 1.0)
