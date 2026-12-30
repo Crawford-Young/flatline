@@ -174,6 +174,10 @@ func test_the_screen_is_clear_for_a_moment_between_two_lines() -> void:
 	assert_eq(opening.step, Opening.Step.NONE, "or the change is missed")
 	_run(0.3)
 	assert_eq(opening.step, Opening.Step.SWIM)
+	_run(Opening.SHOWN[Opening.Step.SWIM])
+	assert_eq(opening.step, Opening.Step.NONE)
+	_run(Opening.GAP - 0.2, [Opening.Step.TISSUE])
+	assert_eq(opening.step, Opening.Step.NONE, "an urgent one waits for it too")
 
 
 func test_after_the_first_bite_shooting_and_dashing_no_longer_wait_for_their_moment() -> void:

@@ -58,6 +58,13 @@ func test_the_ring_is_painted() -> void:
 	assert_false(_is_marked(picture, mark.at), "it is open")
 
 
+func test_nothing_is_painted_without_a_mark() -> void:
+	guide.opening.step = Opening.Step.SWIM
+	await _picture(Vector3(0.0, 0.0, -15.0))
+	assert_eq(guide.drawn, {})
+	assert_eq(get_errors().size(), 0, "nor tried")
+
+
 func test_the_arrow_is_painted_and_its_tip_is_the_way() -> void:
 	for side: float in [-1.0, 1.0]:
 		var picture := await _picture(Vector3(20.0 * side, 3.0, 5.0))

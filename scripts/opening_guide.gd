@@ -91,7 +91,7 @@ func pointer() -> Dictionary:
 		return _beside_the_oxygen()
 	var camera := get_viewport().get_camera_3d()
 	var is_eaten := _bitten == null or _bitten.health_fraction() <= 0.0
-	if opening.step != Opening.Step.TISSUE or is_eaten or camera == null:
+	if opening.step != Opening.Step.TISSUE or is_eaten:
 		return {}
 	var window := _canvas.get_rect()
 	var local := camera.global_transform.affine_inverse() * place
@@ -127,7 +127,7 @@ func _due() -> Array[Opening.Step]:
 
 func _is_seen(at: Vector3) -> bool:
 	var camera := get_viewport().get_camera_3d()
-	return camera != null and camera.global_position.distance_to(at) < SIGHT and camera.is_position_in_frustum(at)
+	return camera.global_position.distance_to(at) < SIGHT and camera.is_position_in_frustum(at)
 
 
 ## Whether the text or the HUD lies over the screen within `reach` px of `at`.
@@ -189,7 +189,6 @@ func _build_panel() -> void:
 	panel.add_theme_stylebox_override("panel", back)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM)
-	panel.offset_top = -MARGIN
 	panel.offset_bottom = -MARGIN
 	panel.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	panel.grow_vertical = Control.GROW_DIRECTION_BEGIN
@@ -201,9 +200,7 @@ func _build_panel() -> void:
 	skip_line.text = RunText.OPENING_SKIP
 	skip_line.modulate.a = 0.75
 	for label: Label in [line, skip_line]:
-		label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		label.add_theme_color_override("font_outline_color", Color.BLACK)
 		label.add_theme_constant_override("outline_size", 4)
 		rows.add_child(label)
 

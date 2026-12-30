@@ -65,7 +65,7 @@ test-paint:
     out=$(timeout 180 xvfb-run -a -s "-screen 0 1280x800x24" "{{godot}}" --path . --resolution 1280x720 \
         --audio-driver Dummy -s addons/gut/gut_cmdln.gd -gconfig= -gdir=res://tests/window -gexit 2>&1) || { echo "$out"; exit 1; }
     echo "$out"
-    grep -Eq "^Passing Tests +2" <<< "$out"
+    grep -Eq "^Passing Tests +3" <<< "$out"
 
 # the exported game itself, not the editor: a Linux build with the same ride probe plays the scripted ride in a
 # window (needs xvfb and the Linux export template); fails unless its capture analyzes and holds frame and GPU times

@@ -102,7 +102,6 @@ func _finish() -> void:
 	_pending.erase(step)
 	step = Step.NONE
 	_up = 0.0
-	_done_left = 0.0
 	_gap_left = GAP
 
 

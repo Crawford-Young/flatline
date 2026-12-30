@@ -354,6 +354,8 @@ func test_no_line_reaches_the_crosshair_the_hud_or_the_edge() -> void:
 			var panel := _guide().panel.get_global_rect()
 			var what := "%s at %s" % [Opening.Step.find_key(step), size]
 			assert_true(Rect2(Vector2.ZERO, size).encloses(panel), what + " is on the screen")
+			assert_lt(_guide().skip_line.get_theme_font_size("font_size"),
+				_guide().line.get_theme_font_size("font_size"), what + " is larger than how to hide it")
 			assert_gt(panel.position.y, size.y / 2.0 + 40.0, what + " is under the crosshair")
 			var hud: Control = main.get_node("RunHud/Panel")
 			assert_false(panel.intersects(hud.get_global_rect()), what + " is clear of the HUD")
@@ -365,9 +367,14 @@ func test_the_text_is_big_enough_and_ignores_the_mouse() -> void:
 	var back: StyleBoxFlat = _guide().panel.get_theme_stylebox("panel")
 	assert_gte(back.bg_color.a, 0.7, "dark behind it, whatever it lies over")
 	assert_lt(back.bg_color.get_luminance(), 0.1)
+	for side: Side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		assert_gte(back.get_margin(side), 8.0, "room round the text")
+	assert_gt(back.corner_radius_top_left, 0)
+	assert_lt(_guide().skip_line.modulate.a, 1.0, "less loud than the line itself")
 	for label: Label in [_guide().line, _guide().skip_line]:
 		assert_gt(label.get_theme_constant("outline_size"), 0)
 		assert_eq(label.get_theme_color("font_outline_color"), Color.BLACK)
+		assert_eq(label.horizontal_alignment, HORIZONTAL_ALIGNMENT_CENTER)
 	for control: Control in _guide().find_children("*", "Control", true, false):
 		assert_eq(control.mouse_filter, Control.MOUSE_FILTER_IGNORE, control.name)
 
@@ -378,6 +385,19 @@ func test_the_crosshair_and_the_hud_draw_over_it_and_it_over_the_failing_sight()
 	var view: CanvasLayer = main.get_node("HypoxiaView")
 	assert_eq(_guide().layer, view.layer)
 	assert_gt(_guide().get_index(), view.get_index())
+
+
+func test_no_empty_panel_shows_before_the_first_line() -> void:
+	assert_false(_guide().panel.visible)
+
+
+func test_no_other_key_hides_it() -> void:
+	_wait(1.0)
+	var event := InputEventKey.new()
+	event.physical_keycode = KEY_W
+	event.pressed = true
+	window.push_input(event)
+	assert_true(_guide().panel.visible)
 
 
 func test_h_hides_it_for_good() -> void:

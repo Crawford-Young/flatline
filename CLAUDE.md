@@ -34,6 +34,7 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 - GUT keeps one instance per test script, so build the subject in `before_each`.
 - A hand-ticked `move_and_slide` moves a body by a delta the test does not control. Re-aim relative to the body each tick, or use far targets.
 - `reload_current_scene` under GUT replaces the test runner. Swap `main.reload_scene` instead.
+- Headless, nothing is painted. What only pixels show is tested in `tests/window/` (`just test-paint`), in a SubViewport: GUT's own panel covers half of the window.
 - Headless, the root viewport is 64 px and `Input.mouse_mode` always reads visible. Layout tests use a window-size SubViewport; cursor capture and release need a real window.
 - After adding a `class_name`, run `godot --headless --editor --quit --path .` once. It also rewrites `addons/gut/*.import`: restore those.
 - Adding or removing a test script changes `EXPECTED_SCRIPTS` in `.github/workflows/ci.yml`.

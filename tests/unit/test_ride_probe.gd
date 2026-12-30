@@ -3,6 +3,7 @@ extends GutTest
 
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 const PROBE := preload("res://tools/probe/ride_probe.tscn")
+const ScriptedRide := preload("res://tools/probe/scripted_ride.gd")
 const DIR := "user://test_ride_probe"
 const SPARE := "user://test_ride_probe_spare"
 const LONG_PATH := "C:/Users/some-long-user-name/AppData/Roaming/Godot/app_userdata/Flatline/captures"
@@ -75,6 +76,7 @@ func test_a_person_gets_the_opening_and_a_scripted_ride_does_not() -> void:
 		add_child_autofree(window)
 		window.add_child(ride)
 		assert_eq(ride.find_child("OpeningGuide", true, false) != null, not is_scripted)
+		assert_eq(ride.get_children().any(func(child: Node) -> bool: return child is ScriptedRide), is_scripted)
 		if not is_scripted:
 			await wait_process_frames(2)
 			var panel: Control = ride.find_child("OpeningGuide", true, false).panel

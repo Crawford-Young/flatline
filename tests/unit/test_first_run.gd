@@ -29,6 +29,7 @@ func test_the_first_run_is_first_until_it_is_finished() -> void:
 	assert_false(FirstRun.is_first(), "a restart")
 	_next_launch()
 	assert_false(FirstRun.is_first(), "the next launch")
+	assert_string_contains(FileAccess.get_file_as_string(FirstRun.file), "Delete this file to see it again")
 
 
 func test_a_launch_that_did_not_finish_it_is_followed_by_another_first_run() -> void:
