@@ -93,3 +93,8 @@ func test_every_line_of_the_opening_has_words_and_names_its_key() -> void:
 			[Opening.Step.DASH, "Left Shift"], [Opening.Step.SHOOT, "left mouse"], [Opening.Step.RELOAD, "with R."]]:
 		assert_string_contains(RunText.opening(pair[0]), pair[1])
 	assert_string_contains(RunText.OPENING_SKIP, "H")
+
+
+func test_the_first_bite_says_that_oxygen_ends_the_run() -> void:
+	assert_string_contains(RunText.opening(Opening.Step.TISSUE), "Tissue makes your oxygen")
+	assert_string_contains(RunText.opening(Opening.Step.TISSUE), "When the oxygen is gone, the run is over")

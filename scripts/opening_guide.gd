@@ -15,6 +15,7 @@ const FULL_HEIGHT := 720.0  ## px; a lower window gets a smaller panel, or it wo
 const MARGIN := 40.0  ## px under the panel, where the ride probe says at first where it saves
 const RING_RADIUS := 1.9  ## m round a tissue unit's middle: its dome is 1.3
 const RING_MIN := 26.0  ## px
+const RING_CLEAR := 60.0  ## px of a ring that must be clear of the text and the HUD, or an arrow takes its place
 const ARROW_REACH := 0.23  ## of the window's height, from its middle: clear of the crosshair and of the panel
 const ARROW_SIZE := 18.0  ## px
 const EDGE := 24.0  ## px; a place nearer the window's edge than this gets an arrow
@@ -32,7 +33,7 @@ var skip_line := Label.new()
 var _game: Node
 var _player: Player
 var _canvas := Control.new()
-var _bitten := false
+var _bitten: Tissue  ## the first one
 
 
 ## `game` is the main.tscn it is a child of.
@@ -90,16 +91,17 @@ func pointer() -> Dictionary:
 	if opening.step == Opening.Step.OXYGEN:
 		return _beside_the_oxygen()
 	var camera := get_viewport().get_camera_3d()
-	if opening.step != Opening.Step.TISSUE or camera == null:
+	var is_eaten := _bitten == null or _bitten.health_fraction() <= 0.0
+	if opening.step != Opening.Step.TISSUE or is_eaten or camera == null:
 		return {}
 	var window := _canvas.get_rect()
 	var local := camera.global_transform.affine_inverse() * place
 	if local.z < 0.0:
 		var at := camera.unproject_position(place)
-		var hidden := panel.get_global_rect().grow(RING_MIN).has_point(at)
-		if window.grow(-EDGE).has_point(at) and not hidden:
-			var pixels_per_metre := window.size.y / 2.0 / tan(deg_to_rad(camera.fov) / 2.0) / -local.z
-			return {"at": at, "ring": maxf(RING_RADIUS * pixels_per_metre, RING_MIN)}
+		var pixels_per_metre := window.size.y / 2.0 / tan(deg_to_rad(camera.fov) / 2.0) / -local.z
+		var ring := maxf(RING_RADIUS * pixels_per_metre, RING_MIN)
+		if window.grow(-EDGE).has_point(at) and not _is_covered(at, minf(ring, RING_CLEAR)):
+			return {"at": at, "ring": ring}
 	var turn := Vector2(local.x, -local.y).normalized()
 	if local.z >= 0.0:
 		# Behind: the way is round, by as much as it is to the side and back. Straight behind goes either way.
@@ -110,11 +112,11 @@ func pointer() -> Dictionary:
 
 func _due() -> Array[Opening.Step]:
 	var due: Array[Opening.Step] = []
-	if _bitten:
+	if _bitten != null:
 		due.append(Opening.Step.TISSUE)
 	if _game.oxygen_level() < FALLING:
 		due.append(Opening.Step.OXYGEN)
-	if _player.weapon.rounds_left() <= LOW_ROUNDS:
+	if _player.weapon.rounds_left() <= LOW_ROUNDS and not _player.weapon.is_reloading():
 		due.append(Opening.Step.RELOAD)
 	for bacterium: Node3D in _game.get_node("Bacteria").get_children():
 		if _is_seen(bacterium.global_position):
@@ -127,6 +129,14 @@ func _due() -> Array[Opening.Step]:
 func _is_seen(at: Vector3) -> bool:
 	var camera := get_viewport().get_camera_3d()
 	return camera != null and camera.global_position.distance_to(at) < SIGHT and camera.is_position_in_frustum(at)
+
+
+## Whether the text or the HUD lies over the screen within `reach` px of `at`.
+func _is_covered(at: Vector2, reach: float) -> bool:
+	for over: Control in [panel, _game.get_node("RunHud/Panel")]:
+		if over.get_global_rect().grow(reach).has_point(at):
+			return true
+	return false
 
 
 func _beside_the_oxygen() -> Dictionary:
@@ -144,14 +154,16 @@ func _skip() -> void:
 
 
 func _on_bitten(tissue: Tissue) -> void:
-	if not _bitten:
-		_bitten = true
+	if _bitten == null:
+		_bitten = tissue
 		place = tissue.global_position
 
 
 func _on_reload_started(manual: bool) -> void:
 	if manual:
 		opening.did(Opening.Step.RELOAD)
+	else:
+		opening.drop(Opening.Step.RELOAD)  # R does nothing now
 
 
 func _draw_pointer() -> void:

@@ -86,8 +86,8 @@ static func opening(step: Opening.Step) -> String:
 		Opening.Step.RELOAD:
 			return "Reload with R. An empty gun reloads by itself."
 		Opening.Step.TISSUE:
-			return "Bacteria are eating lung tissue, at the yellow mark.\n" + \
-				"Tissue makes your oxygen. When that is gone, the run is over."
+			return "Bacteria are eating lung tissue. Tissue makes your oxygen.\n" + \
+				"When the oxygen is gone, the run is over."
 		Opening.Step.OXYGEN:
 			return "Your oxygen is falling: too much tissue has been eaten.\nSave what is left: the more is eaten, the faster it falls."
 	return ""

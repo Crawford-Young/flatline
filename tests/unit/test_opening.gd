@@ -116,7 +116,7 @@ func test_done_during_the_first_bite_it_does_not_come_back() -> void:
 
 func test_a_line_just_done_says_so_before_it_makes_way_for_the_first_bite() -> void:
 	_get_going()
-	_run(Opening.LEAST - 0.2, [Opening.Step.SHOOT])
+	_run(Opening.LEAST + 0.2, [Opening.Step.SHOOT])
 	opening.did(Opening.Step.SHOOT)
 	_run(Opening.DONE_TIME - 0.2, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.SHOOT)
@@ -126,6 +126,35 @@ func test_a_line_just_done_says_so_before_it_makes_way_for_the_first_bite() -> v
 	assert_false(opening.is_done())
 	_run(20.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.NONE)
+
+
+func test_a_line_whose_moment_has_passed_goes_without_being_done() -> void:
+	_get_going()
+	_run(1.0, [Opening.Step.RELOAD])
+	opening.drop(Opening.Step.SHOOT)
+	assert_eq(opening.step, Opening.Step.RELOAD, "only its own moment")
+	opening.drop(Opening.Step.RELOAD)
+	assert_eq(opening.step, Opening.Step.NONE)
+	assert_false(opening.is_done())
+	_run(20.0, [Opening.Step.RELOAD])
+	assert_eq(opening.step, Opening.Step.NONE, "each line comes up once")
+
+
+func test_a_line_done_says_so_even_when_its_moment_has_passed() -> void:
+	_get_going()
+	_run(1.0, [Opening.Step.RELOAD])
+	opening.did(Opening.Step.RELOAD)
+	opening.drop(Opening.Step.RELOAD)
+	assert_eq(opening.step, Opening.Step.RELOAD)
+
+
+func test_the_screen_is_clear_for_a_moment_between_two_lines() -> void:
+	_run(Opening.SHOWN[Opening.Step.GOAL] + 0.1)
+	assert_eq(opening.step, Opening.Step.NONE)
+	_run(Opening.GAP - 0.2)
+	assert_eq(opening.step, Opening.Step.NONE, "or the change is missed")
+	_run(0.3)
+	assert_eq(opening.step, Opening.Step.SWIM)
 
 
 func test_after_the_first_bite_shooting_and_dashing_no_longer_wait_for_their_moment() -> void:

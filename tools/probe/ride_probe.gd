@@ -33,13 +33,14 @@ var _tick := 0
 var _ids := {}  ## bacterium instance id -> spawn-order id in the current capture
 var _next_id := 0
 var _wave := 0
+var is_scripted := OS.get_cmdline_user_args().has(SCRIPTED_FLAG)
 var _dead_tissue := {}  ## unit index -> true once its death is recorded
 var _last_elapsed := 0.0
 
 
 func _ready() -> void:
 	process_physics_priority = 100  # sample after the player and the run loop have moved this tick
-	if OS.get_cmdline_user_args().has(SCRIPTED_FLAG):
+	if is_scripted:
 		FirstRun.over = true  # the opening is for a person, and marks the player's own file
 	_main = MAIN.instantiate() as MAIN_SCRIPT
 	add_child(_main)
@@ -59,7 +60,7 @@ func _ready() -> void:
 	var note := SAVE_NOTE.instantiate()
 	(note.get_node("Text") as Label).text = save_text()
 	add_child(note)
-	if OS.get_cmdline_user_args().has(SCRIPTED_FLAG):
+	if is_scripted:
 		var driver := ScriptedRide.new()
 		driver.player = _player
 		driver.finished.connect(get_tree().quit)

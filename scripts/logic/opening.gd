@@ -47,6 +47,12 @@ func did(done: Step) -> void:
 		_done_left = DONE_TIME
 
 
+## `past` no longer fits the moment: it makes room, and does not count as done.
+func drop(past: Step) -> void:
+	if step == past and not is_done():
+		_finish()
+
+
 func swam(delta: float) -> void:
 	if step != Step.SWIM:
 		return

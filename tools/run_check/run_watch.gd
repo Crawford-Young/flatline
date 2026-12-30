@@ -67,6 +67,7 @@ func attach(main: Node) -> void:
 	_quiet_since = 0
 	_before = {}
 	_start_nodes = get_tree().get_node_count()
+	_expect(FirstRun.over, "opening", "a bot plays with the first run's opening, and marks the player's own file")
 	main.run_ended.connect(func(reason: RunState.EndReason, time: float) -> void:
 		ends.append({"reason": reason, "time": time}))
 	_bacteria.child_entered_tree.connect(_on_child)

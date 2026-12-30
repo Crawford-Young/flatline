@@ -61,6 +61,21 @@ func _label() -> Label:
 	return probe.get_node_or_null("SaveNote/Text")
 
 
+func test_a_person_gets_the_opening_and_a_scripted_ride_does_not() -> void:
+	var file := FirstRun.file
+	FirstRun.file = "user://test_ride_probe_opening"
+	for is_scripted: bool in [false, true]:
+		FirstRun.over = false
+		var ride := PROBE.instantiate()
+		ride.dir = probe.dir
+		ride.spare_dirs = probe.spare_dirs
+		ride.is_scripted = is_scripted
+		add_child(ride)
+		assert_eq(ride.find_child("OpeningGuide", true, false) != null, not is_scripted)
+		ride.free()
+	FirstRun.file = file
+
+
 func test_a_line_says_where_and_when_the_ride_is_saved() -> void:
 	add_child(probe)
 	assert_not_null(_label(), "the line is there from the start of the run")

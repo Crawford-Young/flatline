@@ -7,6 +7,7 @@ const BACTERIUM := preload("res://scenes/bacterium.tscn")
 const WINDOW := Vector2i(1280, 720)
 const FILE := "user://test_opening_guide"
 const NEVER := 100000.0  ## s
+const SEEDS := 200
 
 var window: SubViewport
 var main: Node3D
@@ -118,8 +119,29 @@ func test_a_bacterium_in_view_brings_up_shooting_and_a_shot_takes_it_away() -> v
 	_bacterium_ahead(20.0)
 	_wait(tick)
 	assert_eq(_step(), Opening.Step.SHOOT)
+	assert_eq(_guide().line.modulate, Color.WHITE)
 	_player().fired.emit(Vector3.ZERO, Vector3.FORWARD)
 	assert_true(_guide().opening.is_done())
+
+
+func test_a_line_done_turns_green_before_it_goes() -> void:
+	_get_going()
+	_bacterium_ahead(20.0)
+	_wait(tick)
+	_player().fired.emit(Vector3.ZERO, Vector3.FORWARD)
+	_wait(tick)
+	assert_true(_guide().panel.visible)
+	assert_eq(_guide().line.modulate, OpeningGuide.DONE_COLOR)
+
+
+func test_a_bacterium_too_far_to_make_out_does_not_bring_up_shooting() -> void:
+	_get_going()
+	_bacterium_ahead(OpeningGuide.SIGHT + 1.0)
+	_wait(tick)
+	assert_eq(_step(), Opening.Step.NONE)
+	_bacterium_ahead(OpeningGuide.SIGHT - 1.0)
+	_wait(tick)
+	assert_eq(_step(), Opening.Step.SHOOT)
 
 
 func test_a_bacterium_that_comes_for_the_player_brings_up_dashing_and_a_dash_takes_it_away() -> void:
@@ -144,10 +166,27 @@ func test_a_magazine_running_low_brings_up_reloading_and_only_the_key_takes_it_a
 		weapon.tick(1.0)
 		_wait(tick)
 	assert_eq(_step(), Opening.Step.RELOAD)
-	_player().reload_started.emit(false)
-	assert_false(_guide().opening.is_done(), "an empty magazine reloaded by itself")
 	_player().reload_started.emit(true)
 	assert_true(_guide().opening.is_done())
+
+
+func test_a_gun_that_reloads_by_itself_brings_up_no_reload_line_and_takes_it_away() -> void:
+	_get_going()
+	var weapon := _player().weapon
+	while not weapon.is_reloading():
+		weapon.try_fire()
+		weapon.tick(1.0 if weapon.rounds_left() > 0 else 0.0)
+	_wait(tick)
+	assert_eq(weapon.rounds_left(), 0)
+	assert_eq(_step(), Opening.Step.NONE, "R does nothing now")
+	weapon.tick(weapon.reload_time)
+	while weapon.rounds_left() > OpeningGuide.LOW_ROUNDS:
+		weapon.try_fire()
+		weapon.tick(1.0)
+	_wait(tick)
+	assert_eq(_step(), Opening.Step.RELOAD)
+	_player().reload_started.emit(false)
+	assert_eq(_step(), Opening.Step.NONE)
 
 
 func test_the_first_bite_on_tissue_is_explained_and_pointed_at() -> void:
@@ -164,6 +203,16 @@ func test_the_first_bite_on_tissue_is_explained_and_pointed_at() -> void:
 	_tissue(3).apply_damage(1.0)
 	_wait(30.0)
 	assert_true(_guide().pointer().is_empty(), "for good")
+
+
+func test_the_pointer_goes_when_that_tissue_is_dead() -> void:
+	_get_going()
+	_tissue(3).apply_damage(1.0)
+	_wait(tick)
+	assert_false(_guide().pointer().is_empty())
+	_tissue(3).apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	assert_eq(_step(), Opening.Step.TISSUE, "the line still counts")
+	assert_true(_guide().pointer().is_empty())
 
 
 func test_the_pointer_is_a_ring_in_view_and_an_arrow_toward_it_otherwise() -> void:
@@ -208,6 +257,30 @@ func test_a_place_behind_the_line_gets_an_arrow_that_shows() -> void:
 	assert_true(mark.has("turn"), "a ring there would be hidden")
 	assert_almost_eq(mark.turn, Vector2.DOWN, Vector2.ONE * 0.05)
 	assert_false(panel.grow(OpeningGuide.ARROW_SIZE).has_point(mark.at))
+
+
+func test_no_ring_lies_under_the_hud_or_the_line() -> void:
+	_get_going()
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	await wait_process_frames(2)
+	var camera := window.get_camera_3d()
+	var hud: Control = main.get_node("RunHud/Panel")
+	var rings := 0
+	for x in range(30, WINDOW.x - 29, 20):
+		for y in range(30, WINDOW.y - 29, 20):
+			_guide().place = camera.project_position(Vector2(x, y), 30.0)
+			var mark := _guide().pointer()
+			if not mark.has("ring"):
+				continue
+			rings += 1
+			for over: Control in [hud, _guide().panel]:
+				var rect := over.get_global_rect()
+				var gap: float = mark.at.distance_to(mark.at.clamp(rect.position, rect.end))
+				if gap < mark.ring - 1.0:
+					fail_test("a ring of %d px at %s is under %s" % [mark.ring, mark.at, over.name])
+					return
+	assert_gt(rings, 1000, "most of the screen gets a ring")
 
 
 func test_the_mark_is_drawn() -> void:
@@ -307,3 +380,108 @@ func test_it_changes_nothing_in_the_game() -> void:
 	assert_false(get_tree().paused)
 	assert_eq(Engine.time_scale, 1.0)
 	assert_eq(_player().process_mode, Node.PROCESS_MODE_INHERIT)
+
+
+## Whole runs in any order: what the player does, what happens to them, H, death and a restart, each at any moment.
+func test_whatever_happens_each_line_comes_up_once_and_only_in_the_first_run() -> void:
+	var came_up := {}
+	var ends := {}
+	for seed_ in SEEDS:
+		var random := RandomNumberGenerator.new()
+		random.seed = seed_
+		FirstRun.over = false
+		if FileAccess.file_exists(FILE):
+			DirAccess.remove_absolute(FILE)
+		_launch()
+		var over := _play_at_random(random, came_up)
+		ends[over] = true
+		FirstRun.over = FirstRun.over and random.randf() < 0.5  # a restart, or the game closed and opened again
+		_launch()
+		if over == "left early":
+			assert_not_null(_guide(), "seed %d: nothing was explained yet" % seed_)
+		else:
+			assert_null(_guide(), "seed %d: again after %s" % [seed_, over])
+		if is_failing():
+			return
+	assert_eq(came_up.size(), Opening.SHOWN.size(), "every line was tried")
+	assert_eq(ends.size(), 4, "and every way to end: %s" % [ends.keys()])
+
+
+## Returns how the run ended.
+func _play_at_random(random: RandomNumberGenerator, came_up: Dictionary) -> String:
+	var guide := _guide()
+	var words := {}
+	for step: Opening.Step in Opening.SHOWN:
+		words[RunText.opening(step)] = step
+	var did := {}  # before its line came up
+	var gone := {}
+	var up := Opening.Step.NONE
+	var length := random.randf_range(1.0, 90.0)
+	var eagerness := random.randf_range(0.0, 0.1)
+	var time := 0.0
+	var bacterium := _bacterium_ahead(-20.0)
+	while time < length:
+		for step: Opening.Step in [Opening.Step.SHOOT, Opening.Step.DASH, Opening.Step.RELOAD]:
+			if random.randf() < eagerness:
+				_do(step)
+				if step != up:
+					did[step] = true
+		if random.randf() < 0.05:
+			_happen(random, bacterium)
+		guide._physics_process(0.1)
+		time += 0.1
+		var shown := guide.find_children("*", "Label", true, false).filter(
+			func(label: Label) -> bool: return label.is_visible_in_tree() and words.has(label.text))
+		if shown.size() > 1:
+			fail_test("seed %d: %d lines at once" % [random.seed, shown.size()])
+		var now: Opening.Step = words[shown[0].text] if shown.size() == 1 else Opening.Step.NONE
+		if now != up:
+			gone[up] = true
+			if now != Opening.Step.NONE and (gone.has(now) or did.has(now)):
+				fail_test("seed %d: %s came up again, or after it was done" % [random.seed, Opening.Step.find_key(now)])
+			came_up[now] = true
+			came_up.erase(Opening.Step.NONE)
+			up = now
+		if random.randf() < 0.002 or is_failing():
+			var died := random.randf() < 0.5
+			if died:
+				_player().apply_damage(Player.MAX_HEALTH)
+			else:
+				_press_h()
+			for i in 100:
+				_happen(random, bacterium)
+				guide._physics_process(0.1)
+				if guide.panel.visible:
+					fail_test("seed %d: a line after the end or H" % random.seed)
+			return "death" if died else "H"
+	return "the first bite" if gone.has(Opening.Step.TISSUE) else "left early"
+
+
+func _do(step: Opening.Step) -> void:
+	match step:
+		Opening.Step.SHOOT:
+			_player().fired.emit(Vector3.ZERO, Vector3.FORWARD)
+		Opening.Step.DASH:
+			_player().dashed.emit(Vector3.ZERO, Vector3.FORWARD)
+		Opening.Step.RELOAD:
+			_player().reload_started.emit(true)
+
+
+func _happen(random: RandomNumberGenerator, bacterium: Bacterium) -> void:
+	var camera := window.get_camera_3d()
+	match random.randi_range(0, 5):
+		0:
+			_player().wish_dir = Vector3.FORWARD if random.randf() < 0.5 else Vector3.ZERO
+		1:
+			bacterium.global_position = camera.global_position - camera.global_basis.z * random.randf_range(-40.0, 40.0)
+		2:
+			_tissue(random.randi_range(0, 11)).apply_damage(5.0)
+		3:
+			for i in 14:
+				_player().weapon.try_fire()
+				_player().weapon.tick(0.2)
+		4:
+			_player().reload_started.emit(false)
+		5:
+			if random.randf() < 0.3:
+				main.oxygen.level = 90.0
