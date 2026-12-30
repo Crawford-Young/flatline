@@ -24,8 +24,9 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 - **Arena collision** has two parts. Bodies and the camera's sweeps collide with the CSG's own triangle mesh (layer 1), but a ray exactly along a seam slips through it. So `lung_arena.gd` also builds the `Shell` (layer 4), one thin solid piece per triangle (`wall_shell.gd`), for rays only. Never put layer 4 in a body's or the camera's mask: the player jams between the pieces, and the view flickers along ceilings. A new ray that must stop at a wall checks both layers. Keep the chamber sphere rotated off-axis, or its seams line up with the view from the spawn.
 - **Tissue placement** depends on the wall. `test_main_scene` checks every bite point in the real physics space, so a geometry change can need a new `TISSUE_TURN_DEG`.
 - **The dying lung** is looks only. `main.gd` turns the oxygen into `Hypoxia.loss` and hands it to the arena and the `HypoxiaView` every frame. The arena's materials and environment are local to the scene, so a restart starts healthy: keep them so. The lights stay up, or the bacteria would dim with the walls. The pillars and blobs would vanish in the dark, so their material alone has an `edge_glow`, which lights their outline by the loss.
-- **HUD order** is the CanvasLayer `layer`: `HypoxiaView` 0 (it redraws the 3D view, so nothing it should spare may sit at 0 or below), crosshair and the ride probe's `SaveNote` 1, `RunHud` 2, `EndScreen` 10. HUD controls ignore the mouse, so a click still recaptures the cursor.
+- **HUD order** is the CanvasLayer `layer`: `HypoxiaView` 0 (it redraws the 3D view, so nothing it should spare may sit below it or before it in the tree; the first run's `OpeningGuide` is at 0 too, after it), crosshair and the ride probe's `SaveNote` 1, `RunHud` 2, `EndScreen` 10. HUD controls ignore the mouse, so a click still recaptures the cursor.
 - **Reload and restart are both R.** Only the shown end screen reads `restart`, half a second after the end, so a reload pressed as the run ends does not skip its result. The player's input is off by then.
+- **The first run** has an `OpeningGuide`, which `main.gd` adds only while `FirstRun.is_first()`. It watches and changes nothing. Bots, scripted rides and tests set `FirstRun.over = true`: without it they get the tips and write the player's own file.
 - **Capture format** is v6. A new field raises the version, and the analyzer must still read the old ones. Frame times are on the real clock, everything else on physics ticks; headless rides have none.
 
 ## Testing
@@ -33,6 +34,7 @@ Tracking: GitHub issues in Crawford-Young/flatline.
 - GUT keeps one instance per test script, so build the subject in `before_each`.
 - A hand-ticked `move_and_slide` moves a body by a delta the test does not control. Re-aim relative to the body each tick, or use far targets.
 - `reload_current_scene` under GUT replaces the test runner. Swap `main.reload_scene` instead.
+- Headless, nothing is painted. What only pixels show is tested in `tests/window/` (`just test-paint`), in a SubViewport: GUT's own panel covers half of the window.
 - Headless, the root viewport is 64 px and `Input.mouse_mode` always reads visible. Layout tests use a window-size SubViewport; cursor capture and release need a real window.
 - After adding a `class_name`, run `godot --headless --editor --quit --path .` once. It also rewrites `addons/gut/*.import`: restore those.
 - Adding or removing a test script changes `EXPECTED_SCRIPTS` in `.github/workflows/ci.yml`.

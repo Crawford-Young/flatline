@@ -8,6 +8,7 @@ extends Node3D
 ## The falling oxygen also shows: Hypoxia turns it into a loss that the arena and the HypoxiaView draw.
 ## The RunHud shows the HUD reads every frame; at the end the EndScreen comes up, and its Restart
 ## reloads the running scene (main.tscn, or the ride probe around it), a fresh launch.
+## A new player's first run also gets the OpeningGuide, which only watches.
 
 signal run_ended(reason: RunState.EndReason, survival_time: float)
 
@@ -36,6 +37,8 @@ var _bacteria: Array[Bacterium] = []
 var _spawn_points: Array[Vector3] = []
 var _spawn_cursor := 0
 var _pending_spawns := 0
+var _has_fired := false
+var _has_dashed := false
 
 ## What Restart calls; the tree's reload_current_scene (tests swap it, a reload under GUT would
 ## replace the test runner).
@@ -55,6 +58,8 @@ var reload_scene: Callable
 func _ready() -> void:
 	_player.place(_spawn.global_position)
 	_player.died.connect(_on_player_died)
+	_player.fired.connect(func(_origin: Vector3, _direction: Vector3) -> void: _has_fired = true)
+	_player.dashed.connect(func(_origin: Vector3, _direction: Vector3) -> void: _has_dashed = true)
 	var centre := _chamber.global_position
 	_place_tissue(centre)
 	for direction in SphereSpread.directions(SPAWN_POINT_COUNT, _turn(SPAWN_TURN_DEG)):
@@ -62,6 +67,11 @@ func _ready() -> void:
 	reload_scene = get_tree().reload_current_scene
 	_end_screen.restart_requested.connect(restart)
 	_show_hud()
+	if FirstRun.is_first():
+		var guide := OpeningGuide.new()
+		guide.name = "OpeningGuide"
+		guide.watch(self)
+		add_child(guide)
 
 
 func _process(delta: float) -> void:
@@ -177,7 +187,9 @@ func _end(reason: RunState.EndReason) -> void:
 	for bacterium in _bacteria:
 		bacterium.clear_target()
 	_player.stop()
-	_end_screen.show_end(reason, run_state.elapsed)
+	var eaten := 1.0 - tissue_field.healthy_fraction()
+	_end_screen.show_end(reason, run_state.elapsed, RunText.end_cause(reason, eaten),
+		RunText.end_tip(reason, eaten, _has_fired, _has_dashed))
 	run_ended.emit(reason, run_state.elapsed)
 
 

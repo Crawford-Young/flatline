@@ -19,6 +19,7 @@ The player is modelled and animated; the lung and the bacteria are still greybox
 | Left Shift | Dash along the swim direction, or straight ahead when still |
 | Left mouse | Fire; hold to keep firing |
 | R | Reload (an empty magazine reloads by itself); after the run has ended, restart |
+| H | Hide the tips of the first run |
 | Esc | Release the cursor; click to capture it again |
 
 ## The Leukocyte Knight
@@ -32,7 +33,8 @@ You play a white blood cell in ivory armour with a blaster for a right forearm. 
 - **The dying lung.** At 75, 50, 25 and 10 oxygen the chamber turns a step darker and greyer, and your sight fails with it: the edges of the view dim and lose their colour. The pillars and blobs get a faint light outline, so you can still see what you would swim into. Bacteria, tissue, the crosshair and the HUD stay readable, and you swim and shoot as before.
 - **Waves.** The first starts after 2 s with 5 bacteria, one every 0.8 s. Each later wave adds 2 and starts 4 s after the one before is dead.
 - **Bacteria.** Each goes for the nearest living tissue, or for you if you are within 8 m or no tissue is left. In reach it swells and turns amber for 0.45 s, then bites if its target is still in reach. Dash away and it misses. It swims round a pillar in its way. A shot breaks the wind-up and knocks it back; five shots kill it.
-- **The end.** The run ends when you die or the oxygen runs out. Your score is the time survived.
+- **The end.** The run ends when you die or the oxygen runs out. Your score is the time survived. The end screen says what killed the run and one thing to try next time.
+- **The first run** also explains itself while you play: what you are, then swimming, and shooting, dashing and reloading when each is first of use (shooting and dashing in any case after the first bite), and at the first bite where the tissue is being eaten and why that ends a run. A tip goes when you have done it, or after 4 to 10 s; what you did unasked is not explained. H hides them all. They don't come back in later runs: delete `opening_seen` from the game's user folder to see them again.
 
 ## Feel numbers
 
@@ -91,10 +93,12 @@ These are the main values the game ships with. Each lives as a constant or defau
 | `just test` | Unit tests (GUT, headless) |
 | `just test-probe` | Tests of the ride analyzer and the autoplay table (node) |
 | `just test-run` | A bot plays whole runs headless: one to each ending, one defended, with a restart after each; fails on any engine error or broken rule |
+| `just test-opening` | Four bots (sharp, sloppy, idle, and one that does only what the tips say) each play a new player's first run headless; prints when each tip came and went, and fails when one of them misses a tip it needed or meets them again in the second run |
 | `just autoplay` | How hard a run is: bots with a stated reaction time and aim play whole runs headless, and a table says how long they lasted and what ended them. `just autoplay 20 sharp` plays seeds 1 to 20 of one player; the players are in `tools/run_check/skill_bot.gd` |
 | `just import` | Import assets; run it after adding or changing one |
 | `just launch` | Run 600 frames headless; read the output, since an error does not change the exit code (CI checks for it) |
 | `just export-windows` | Build into `build/windows/`; needs the Godot 4.7.1 export templates |
+| `just test-paint` | Linux only: check in a virtual window (`xvfb-run`) that the opening's ring and arrow are really painted |
 | `just test-export` | Linux only: export the game, let the exported program play the scripted ride in a virtual window (`xvfb-run`), and analyze what it recorded |
 
 The Windows build always records. A ride is written when the game closes or restarts, to `%APPDATA%\Godot\app_userdata\Flatline\captures`; a line at the bottom of the screen names the folder for the first 8 seconds. If nothing can be written there, the ride goes to the game's data folder or the temp folder instead, and the line says so when that is known at the start. A ride is lost if every folder fails, or if the program crashes or is killed. Nothing is sent anywhere.

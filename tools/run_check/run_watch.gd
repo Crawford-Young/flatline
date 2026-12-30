@@ -67,6 +67,7 @@ func attach(main: Node) -> void:
 	_quiet_since = 0
 	_before = {}
 	_start_nodes = get_tree().get_node_count()
+	_expect(FirstRun.over, "opening", "a bot plays with the first run's opening, and marks the player's own file")
 	main.run_ended.connect(func(reason: RunState.EndReason, time: float) -> void:
 		ends.append({"reason": reason, "time": time}))
 	_bacteria.child_entered_tree.connect(_on_child)
@@ -298,6 +299,6 @@ func _check_hud() -> void:
 	if ends.is_empty():
 		return
 	var rows := _main.get_node("EndScreen/Center/Panel/Rows")
-	var why := "You died" if ends[0].reason == RunState.EndReason.PLAYER_DEAD else "Respiratory failure: blood oxygen too low"
+	var why := "You died" if ends[0].reason == RunState.EndReason.PLAYER_DEAD else "You ran out of oxygen"
 	_expect(rows.get_node("Reason").text == why, "end text", "it says %s, not %s" % [rows.get_node("Reason").text, why])
 	_expect(rows.get_node("Time").text == clock, "end text", "it says %s, not %s" % [rows.get_node("Time").text, clock])

@@ -3,6 +3,7 @@ extends GutTest
 
 const RideCapture := preload("res://tools/probe/ride_capture.gd")
 const PROBE := preload("res://tools/probe/ride_probe.tscn")
+const ScriptedRide := preload("res://tools/probe/scripted_ride.gd")
 const DIR := "user://test_ride_probe"
 const SPARE := "user://test_ride_probe_spare"
 const LONG_PATH := "C:/Users/some-long-user-name/AppData/Roaming/Godot/app_userdata/Flatline/captures"
@@ -13,6 +14,7 @@ var probe: Node
 
 
 func before_each() -> void:
+	FirstRun.over = true  # test_opening_guide has the first run
 	probe = PROBE.instantiate()
 	probe.dir = ProjectSettings.globalize_path(DIR)
 	probe.spare_dirs = [ProjectSettings.globalize_path(SPARE)] as Array[String]
@@ -58,6 +60,30 @@ func _note() -> CanvasLayer:
 
 func _label() -> Label:
 	return probe.get_node_or_null("SaveNote/Text")
+
+
+func test_a_person_gets_the_opening_and_a_scripted_ride_does_not() -> void:
+	var file := FirstRun.file
+	FirstRun.file = "user://test_ride_probe_opening"
+	for is_scripted: bool in [false, true]:
+		FirstRun.over = false
+		var ride := PROBE.instantiate()
+		ride.dir = probe.dir
+		ride.spare_dirs = probe.spare_dirs
+		ride.is_scripted = is_scripted
+		var window := SubViewport.new()  # the headless one is too small to lay anything out
+		window.size = Vector2i(1280, 720)
+		add_child_autofree(window)
+		window.add_child(ride)
+		assert_eq(ride.find_child("OpeningGuide", true, false) != null, not is_scripted)
+		assert_eq(ride.get_children().any(func(child: Node) -> bool: return child is ScriptedRide), is_scripted)
+		if not is_scripted:
+			await wait_process_frames(2)
+			var panel: Control = ride.find_child("OpeningGuide", true, false).panel
+			assert_true(panel.visible)
+			assert_false(panel.get_global_rect().intersects(ride.get_node("SaveNote/Text").get_global_rect()))
+		ride.free()
+	FirstRun.file = file
 
 
 func test_a_line_says_where_and_when_the_ride_is_saved() -> void:
