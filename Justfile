@@ -26,11 +26,11 @@ test-probe:
 test-run *runs:
     node tools/run_check/run-check.mjs "{{godot}}" {{runs}}
 
-# how hard a run is: bots of a stated skill play whole runs headless, and a table says how they did; it changes and
-# a new player's first run as a sharp, a sloppy and an idle bot: the opening comes, goes, and stays away
+# a new player's first run as four kinds of bot: the opening comes, goes, and stays away
 test-opening:
     node tools/run_check/run-check.mjs "{{godot}}" --opening
 
+# how hard a run is: bots of a stated skill play whole runs headless, and a table says how they did; it changes and
 # saves nothing. `just autoplay 20 sharp sloppy`: seeds 1 to 20 for each of those players
 autoplay seeds="5" *players:
     node tools/run_check/autoplay.mjs "{{godot}}" {{seeds}} {{players}}

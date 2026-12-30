@@ -102,6 +102,8 @@ func test_the_first_run_opens_with_the_goal() -> void:
 func test_swimming_takes_the_swim_line_away() -> void:
 	_wait(Opening.SHOWN[Opening.Step.GOAL] + 2.0 * Opening.GAP)
 	assert_eq(_step(), Opening.Step.SWIM)
+	_wait(1.0)
+	assert_false(_guide().opening.is_done(), "nobody is swimming")
 	_player().wish_dir = Vector3.FORWARD
 	_wait(Opening.SWIM_TIME + Opening.DONE_TIME + 2.0 * tick)
 	assert_eq(_step(), Opening.Step.NONE)
@@ -175,12 +177,51 @@ func test_the_pointer_is_a_ring_in_view_and_an_arrow_toward_it_otherwise() -> vo
 	assert_true(mark.has("ring"))
 	assert_almost_eq(mark.at, middle, Vector2.ONE)
 	for side: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN]:
-		_guide().place = camera.global_position + camera.global_basis * (side * 20.0 + Vector3.BACK * 5.0)
+		_guide().place = camera.global_position + camera.global_basis * (side * 20.0 + Vector3.FORWARD * 5.0)
 		mark = _guide().pointer()
 		assert_true(mark.has("turn"), "an arrow")
 		assert_almost_eq(mark.turn, Vector2(side.x, -side.y), Vector2.ONE * 0.01)
 		assert_gt(mark.at.distance_to(middle), 100.0, "clear of the crosshair")
 		assert_true(Rect2(Vector2.ZERO, WINDOW).has_point(mark.at))
+
+
+func test_the_arrow_to_a_place_behind_says_which_way_to_turn_round() -> void:
+	_get_going()
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	var camera := window.get_camera_3d()
+	for side: float in [-1.0, 1.0]:
+		_guide().place = camera.global_position + camera.global_basis * Vector3(side, 6.0, 15.0)
+		var turn: Vector2 = _guide().pointer().turn
+		assert_gt(turn.x * side, 0.9, "looking up would never bring it into view")
+
+
+func test_a_place_behind_the_line_gets_an_arrow_that_shows() -> void:
+	_get_going()
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	await wait_process_frames(2)
+	var camera := window.get_camera_3d()
+	var panel := _guide().panel.get_global_rect()
+	_guide().place = camera.project_position(panel.get_center(), 20.0)
+	var mark := _guide().pointer()
+	assert_true(mark.has("turn"), "a ring there would be hidden")
+	assert_almost_eq(mark.turn, Vector2.DOWN, Vector2.ONE * 0.05)
+	assert_false(panel.grow(OpeningGuide.ARROW_SIZE).has_point(mark.at))
+
+
+func test_the_mark_is_drawn() -> void:
+	_get_going()
+	await wait_process_frames(2)
+	assert_eq(_guide().drawn, {}, "nothing to point at")
+	_tissue(0).apply_damage(1.0)
+	_wait(tick)
+	await wait_process_frames(2)
+	assert_eq(_guide().drawn, _guide().pointer())
+	assert_false(_guide().drawn.is_empty())
+	_press_h()
+	await wait_process_frames(2)
+	assert_eq(_guide().drawn, {})
 
 
 func test_falling_oxygen_is_explained_and_its_bar_pointed_at() -> void:

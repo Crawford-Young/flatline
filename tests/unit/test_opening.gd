@@ -83,18 +83,30 @@ func test_what_the_player_already_did_is_not_taught() -> void:
 	assert_false(opening.has_shown(Opening.Step.SHOOT))
 
 
-func test_the_first_bite_goes_before_a_control_which_comes_back_after_it() -> void:
+func test_the_first_bite_cuts_a_control_short_but_leaves_time_to_read_it() -> void:
 	_get_going()
 	_run(1.0, [Opening.Step.SHOOT])
-	_run(TICK, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	_run(Opening.LEAST - 1.5, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	assert_eq(opening.step, Opening.Step.SHOOT, "not read yet")
+	_run(1.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.TISSUE)
-	_run(Opening.SHOWN[Opening.Step.TISSUE] + Opening.GAP + 0.3, [Opening.Step.SHOOT, Opening.Step.TISSUE])
-	assert_eq(opening.step, Opening.Step.SHOOT)
+	_run(20.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	assert_eq(opening.step, Opening.Step.NONE, "each line comes up once")
+
+
+func test_a_first_bite_at_six_seconds_leaves_time_to_learn_swimming() -> void:
+	assert_gt(Opening.LEAST, Opening.SWIM_TIME + 1.0)
+	_run(6.0)
+	assert_eq(opening.step, Opening.Step.SWIM)
+	_run(1.0, [Opening.Step.TISSUE])
+	opening.swam(Opening.SWIM_TIME)
+	assert_eq(opening.step, Opening.Step.SWIM)
+	assert_true(opening.is_done())
 
 
 func test_done_during_the_first_bite_it_does_not_come_back() -> void:
 	_get_going()
-	_run(1.0, [Opening.Step.SHOOT])
+	_run(Opening.LEAST + 0.2, [Opening.Step.SHOOT])
 	_run(1.0, [Opening.Step.TISSUE])
 	opening.did(Opening.Step.SHOOT)
 	assert_false(opening.is_done(), "the tissue line is not the one done")
@@ -102,11 +114,14 @@ func test_done_during_the_first_bite_it_does_not_come_back() -> void:
 	assert_eq(opening.step, Opening.Step.NONE)
 
 
-func test_a_line_just_done_makes_way_for_the_first_bite_for_good() -> void:
+func test_a_line_just_done_says_so_before_it_makes_way_for_the_first_bite() -> void:
 	_get_going()
-	_run(1.0, [Opening.Step.SHOOT])
+	_run(Opening.LEAST - 0.2, [Opening.Step.SHOOT])
 	opening.did(Opening.Step.SHOOT)
-	_run(TICK, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	_run(Opening.DONE_TIME - 0.2, [Opening.Step.SHOOT, Opening.Step.TISSUE])
+	assert_eq(opening.step, Opening.Step.SHOOT)
+	assert_true(opening.is_done())
+	_run(Opening.GAP + 0.4, [Opening.Step.SHOOT, Opening.Step.TISSUE])
 	assert_eq(opening.step, Opening.Step.TISSUE)
 	assert_false(opening.is_done())
 	_run(20.0, [Opening.Step.SHOOT, Opening.Step.TISSUE])

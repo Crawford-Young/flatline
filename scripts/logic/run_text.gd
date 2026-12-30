@@ -49,7 +49,7 @@ static func end_reason(reason: RunState.EndReason) -> String:
 	return ""
 
 
-## What killed the run. `eaten` is the share of the tissue's health that is gone.
+## What killed the run. `eaten` is the share of the tissue units that are dead.
 static func end_cause(reason: RunState.EndReason, eaten: float) -> String:
 	if reason == RunState.EndReason.HYPOXIA:
 		return "Bacteria ate %d%% of the lung tissue, and the tissue makes your oxygen." % floori(eaten * 100.0)
@@ -89,5 +89,5 @@ static func opening(step: Opening.Step) -> String:
 			return "Bacteria are eating lung tissue, at the yellow mark.\n" + \
 				"Tissue makes your oxygen. When that is gone, the run is over."
 		Opening.Step.OXYGEN:
-			return "Your oxygen is falling: too much tissue has been eaten.\nSave what is left, or the run ends."
+			return "Your oxygen is falling: too much tissue has been eaten.\nSave what is left: the more is eaten, the faster it falls."
 	return ""

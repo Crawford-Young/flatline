@@ -24,6 +24,7 @@ const FALLING := 99.0  ## oxygen; it starts at 100 and only falls when too much 
 
 var opening := Opening.new()
 var place := Vector3.ZERO  ## where tissue was first bitten
+var drawn := {}  ## the pointer on the screen now
 var panel := PanelContainer.new()
 var line := Label.new()
 var skip_line := Label.new()
@@ -95,12 +96,15 @@ func pointer() -> Dictionary:
 	var local := camera.global_transform.affine_inverse() * place
 	if local.z < 0.0:
 		var at := camera.unproject_position(place)
-		if window.grow(-EDGE).has_point(at):
+		var hidden := panel.get_global_rect().grow(RING_MIN).has_point(at)
+		if window.grow(-EDGE).has_point(at) and not hidden:
 			var pixels_per_metre := window.size.y / 2.0 / tan(deg_to_rad(camera.fov) / 2.0) / -local.z
 			return {"at": at, "ring": maxf(RING_RADIUS * pixels_per_metre, RING_MIN)}
 	var turn := Vector2(local.x, -local.y).normalized()
-	if turn == Vector2.ZERO:
-		turn = Vector2.RIGHT  # straight behind: either way round
+	if local.z >= 0.0:
+		# Behind: the way is round, by as much as it is to the side and back. Straight behind goes either way.
+		var round_by := Vector2(local.x, local.z).length()
+		turn = Vector2(-round_by if local.x < 0.0 else round_by, -local.y).normalized()
 	return {"at": window.get_center() + turn * ARROW_REACH * window.size.y, "turn": turn}
 
 
@@ -152,6 +156,7 @@ func _on_reload_started(manual: bool) -> void:
 
 func _draw_pointer() -> void:
 	var mark := pointer()
+	drawn = mark
 	if mark.has("ring"):
 		_canvas.draw_arc(mark.at, mark.ring, 0.0, TAU, 48, OUTLINE, 7.0, true)
 		_canvas.draw_arc(mark.at, mark.ring, 0.0, TAU, 48, COLOR, 4.0, true)

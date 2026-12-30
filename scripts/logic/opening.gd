@@ -1,8 +1,8 @@
 class_name Opening
 extends RefCounted
 ## The first run's guide: which line is up. Each comes up once, when it is due and nothing is up, and goes when the
-## player has done it or after its time. Only the first bite and the falling oxygen don't wait: they take the
-## place of a control's line, which comes back after them if it still has to be learned.
+## player has done it or after its time. Only the first bite and the falling oxygen don't wait that long: they take
+## the place of a control's line as soon as it could be read.
 
 enum Step { NONE, GOAL, SWIM, SHOOT, DASH, RELOAD, TISSUE, OXYGEN }
 
@@ -11,14 +11,16 @@ const SHOWN := {
 	Step.TISSUE: 9.0, Step.OXYGEN: 8.0, Step.GOAL: 4.0, Step.SWIM: 10.0, Step.SHOOT: 10.0, Step.RELOAD: 8.0,
 	Step.DASH: 10.0}
 const URGENT: Array[Step] = [Step.TISSUE, Step.OXYGEN]
+const LEAST := 4.0  ## s a line stays before an urgent one may take its place: time to read it, and to swim
 const SWIM_TIME := 2.0  ## s of swimming with its line up that count as done
 const DONE_TIME := 0.8  ## s a line done stays up, marked as such
 const GAP := 0.4  ## s between two lines, so that the change is seen
 
 var step := Step.NONE
 
-var _left := SHOWN.duplicate()  ## s each still has; none once it is finished
+var _pending := SHOWN.duplicate()  ## the steps that are not finished
 var _shown := {}  ## every step that has come up
+var _up := 0.0  ## s the line has been up
 var _done_left := 0.0
 var _gap_left := 0.0
 var _swum := 0.0
@@ -29,9 +31,9 @@ func tick(delta: float, due: Array[Step]) -> void:
 	_run_down(delta)
 	_gap_left -= delta
 	for candidate: Step in SHOWN:
-		if not _left.has(candidate) or not (candidate in due or _is_always_due(candidate)):
+		if not _pending.has(candidate) or not (candidate in due or _is_always_due(candidate)):
 			continue
-		var urgent := candidate in URGENT and step not in URGENT
+		var urgent := candidate in URGENT and step not in URGENT and _up >= LEAST and not is_done()
 		if urgent or (step == Step.NONE and _gap_left <= 0.0):
 			_show(candidate)
 		return
@@ -40,7 +42,7 @@ func tick(delta: float, due: Array[Step]) -> void:
 ## The player did what `done` teaches, whether it was up or not.
 func did(done: Step) -> void:
 	if done != step:
-		_left.erase(done)
+		_pending.erase(done)
 	elif not is_done():
 		_done_left = DONE_TIME
 
@@ -54,7 +56,7 @@ func swam(delta: float) -> void:
 
 
 func skip() -> void:
-	_left.clear()
+	_pending.clear()
 	step = Step.NONE
 	_done_left = 0.0
 
@@ -70,11 +72,11 @@ func has_shown(asked: Step) -> bool:
 
 ## Whether the player has been told what a run is about, or did not want to be.
 func is_taught() -> bool:
-	return not _left.has(Step.TISSUE)
+	return not _pending.has(Step.TISSUE)
 
 
 func is_over() -> bool:
-	return _left.is_empty()
+	return _pending.is_empty()
 
 
 func _run_down(delta: float) -> void:
@@ -85,22 +87,22 @@ func _run_down(delta: float) -> void:
 		if _done_left <= 0.0:
 			_finish()
 		return
-	_left[step] -= delta
-	if _left[step] <= 0.0:
+	_up += delta
+	if _up >= SHOWN[step]:
 		_finish()
 
 
 func _finish() -> void:
-	_left.erase(step)
+	_pending.erase(step)
 	step = Step.NONE
+	_up = 0.0
 	_done_left = 0.0
 	_gap_left = GAP
 
 
 func _show(next: Step) -> void:
-	if is_done():
-		_left.erase(step)
-		_done_left = 0.0
+	_pending.erase(step)
+	_up = 0.0
 	step = next
 	_shown[step] = true
 
