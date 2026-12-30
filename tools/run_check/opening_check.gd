@@ -1,14 +1,18 @@
 extends SceneTree
-## Plays a new player's first run of main.tscn as a sharp, a sloppy and an idle player, and then restarts it. Prints
-## which line of the opening came up when and how it went, and exits 1 when one of them did not get through it, was not
-## shown something it had not done by itself, or met the opening again in the second run. `just test-opening` starts it through
-## run-check.mjs, which also reads the engine's own errors. The player's own file is left alone.
+## Plays a new player's first run of main.tscn as a sharp, a sloppy and an idle player, and as a pupil who does what
+## each line says and nothing else, and then restarts it. Prints which line of the opening came up when and how it
+## went. Exits 1 when one of them did not get through it, was not shown something it had not done by itself, or met the
+## opening again in the second run; when the idle player was taken to have done something, or the pupil was not.
+## `just test-opening` starts it through run-check.mjs, which also reads the engine's own errors. The player's own file is left alone.
 
 const SkillBot := preload("res://tools/run_check/skill_bot.gd")
 const RunBot := preload("res://tools/run_check/run_bot.gd")
 const MAIN := "res://scenes/main.tscn"
 const FILE := "user://opening_check"
-const PLAYERS: Array[String] = ["sharp", "sloppy", "idle"]
+const PLAYERS: Array[String] = ["sharp", "sloppy", "idle", "pupil"]
+const TAUGHT := {
+	Opening.Step.SWIM: &"swim_forward", Opening.Step.SHOOT: &"fire", Opening.Step.DASH: &"dash",
+	Opening.Step.RELOAD: &"reload"}
 const TIME_LIMIT := 600.0  ## s of game time in which a run must end
 const SECOND_RUN := 30.0  ## s of the second run played: past its first bite
 
@@ -45,6 +49,7 @@ func _play(player: String) -> void:
 	if guide == null:
 		_fail(player, "the first run had no opening")
 		return
+	var learned := {}  # the lines that went because the player did it
 	var known := {}  # what the player did, or never had a reason to
 	main.get_node("Player").fired.connect(func(_at: Vector3, _to: Vector3) -> void: known[Opening.Step.SHOOT] = true)
 	main.get_node("Player").dashed.connect(func(_at: Vector3, _to: Vector3) -> void: known[Opening.Step.DASH] = true)
@@ -64,6 +69,10 @@ func _play(player: String) -> void:
 				story.append("-%.1f%s" % [main.elapsed_time(), " done" if was_done else ""])
 			if opening.step != Opening.Step.NONE:
 				story.append("%s %.1f" % [Opening.Step.find_key(opening.step), main.elapsed_time()])
+		if player == "pupil":
+			_obey(opening)
+		if opening.is_done():
+			learned[opening.step] = true
 		up = opening.step
 		was_done = opening.is_done()
 	print("OPENING: %s, run of %.0f s: %s" % [player, main.elapsed_time(), " ".join(story).replace(" -", "-")])
@@ -72,10 +81,17 @@ func _play(player: String) -> void:
 	for step: Opening.Step in Opening.SHOWN:
 		if not guide.opening.has_shown(step) and not known.has(step):
 			_fail(player, "was never shown %s" % Opening.Step.find_key(step))
+	if player == "idle" and not learned.is_empty():
+		_fail(player, "was taken to have done something")
+	if player == "pupil" and not learned.has_all(TAUGHT.keys()):
+		_fail(player, "did as told, but not every line saw it")
 	if guide.panel.visible:
 		_fail(player, "the opening is still up after the end")
+	for action: StringName in TAUGHT.values():
+		Input.action_release(action)
 	bot.release_all()
 	bot.free()
+	FirstRun.over = false  # as after closing the game: only the file says so now
 	reload_current_scene()
 	await scene_changed
 	while current_scene.elapsed_time() < SECOND_RUN:
@@ -85,10 +101,22 @@ func _play(player: String) -> void:
 			break
 
 
+## Holds what the line asks for while it is up, and keeps firing until the magazine runs low.
+func _obey(opening: Opening) -> void:
+	var asked := {opening.step: true}
+	if opening.has_shown(Opening.Step.SHOOT) and not opening.has_shown(Opening.Step.RELOAD):
+		asked[Opening.Step.SHOOT] = true
+	for step: Opening.Step in TAUGHT:
+		if asked.has(step):
+			Input.action_press(TAUGHT[step])
+		else:
+			Input.action_release(TAUGHT[step])
+
+
 func _bot_for(player: String) -> Node:
-	var bot: Node = RunBot.new() if player == "idle" else SkillBot.new()
+	var bot: Node = RunBot.new() if player in ["idle", "pupil"] else SkillBot.new()
 	root.add_child(bot)
-	if player == "idle":
+	if player in ["idle", "pupil"]:
 		bot.play(current_scene, RunBot.Style.IDLE, 1)
 	else:
 		bot.play_as(current_scene, player, 1)
