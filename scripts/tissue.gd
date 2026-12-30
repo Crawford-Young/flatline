@@ -13,6 +13,8 @@ const ALIVE_GLOW := 0.8  ## emission energy at full health
 const ALIVE_DEPTH := 0.5  ## visual scale along the wall normal while alive (a dome)
 const DEAD_DEPTH := 0.15  ## and once dead (sunk flat into the wall)
 
+signal bitten  ## after the bite has counted
+
 var field: TissueField
 var index := -1
 
@@ -39,6 +41,7 @@ func apply_damage(amount: float, _direction := Vector3.ZERO) -> void:
 		return
 	field.damage(index, amount)
 	_show()
+	bitten.emit()
 
 
 ## Health left in its unit, 0..1 (0 when not bound to a field).

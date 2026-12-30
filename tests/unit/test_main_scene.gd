@@ -15,6 +15,7 @@ var tick := 1.0 / 60.0
 
 
 func before_each() -> void:
+	FirstRun.over = true  # test_opening_guide has the first run
 	tick = 1.0 / Engine.physics_ticks_per_second
 	main = MAIN.instantiate()
 	add_child_autofree(main)
@@ -684,7 +685,19 @@ func test_hypoxia_shows_the_end_screen_with_the_reason() -> void:
 	main.oxygen.level = 0.01
 	_hand_tick(2)
 	assert_true(_end_screen().visible)
-	assert_eq(_end_text("Reason"), "Respiratory failure: blood oxygen too low")
+	assert_eq(_end_text("Reason"), "You ran out of oxygen")
+	assert_eq(_end_text("Cause"), RunText.end_cause(RunState.EndReason.HYPOXIA, 1.0))
+	assert_eq(_end_text("Tip"), RunText.end_tip(RunState.EndReason.HYPOXIA, 1.0, false, false))
+
+
+func test_the_end_screen_knows_what_the_player_did_and_lost() -> void:
+	_hold_waves()
+	_tissues()[0].apply_damage(TissueField.DEFAULT_UNIT_HEALTH)
+	_player().fired.emit(Vector3.ZERO, Vector3.FORWARD)
+	_player().dashed.emit(Vector3.ZERO, Vector3.FORWARD)
+	main._end(RunState.EndReason.HYPOXIA)
+	assert_eq(_end_text("Cause"), RunText.end_cause(RunState.EndReason.HYPOXIA, 1.0 / 12.0))
+	assert_eq(_end_text("Tip"), RunText.end_tip(RunState.EndReason.HYPOXIA, 1.0 / 12.0, true, true))
 
 
 func test_restart_reloads_the_running_scene_by_default() -> void:

@@ -1,15 +1,18 @@
 // Runs run_check.gd headless, faster than real time but in normal physics steps, and fails on what
 // the script cannot see itself: engine and script errors, warnings, leaks at exit, a crash, a hang.
-// Usage: node run-check.mjs <godot> [style:seed[:seconds] ...]
+// Usage: node run-check.mjs <godot> [--opening] [style:seed[:seconds] ...]
+// --opening runs opening_check.gd instead.
 import { spawnSync } from 'node:child_process';
 
 const TIMEOUT_MS = 300_000;
 const TROUBLE = /ERROR:|WARNING:|Failed to load|leaked/i;
 
 const [godot = 'godot', ...runs] = process.argv.slice(2);
+const opening = runs[0] === '--opening';
+const script = `tools/run_check/${opening ? 'opening' : 'run'}_check.gd`;
 const result = spawnSync(
   godot,
-  ['--headless', '--fixed-fps', '60', '--path', '.', '-s', 'tools/run_check/run_check.gd', '--', ...runs],
+  ['--headless', '--fixed-fps', '60', '--path', '.', '-s', script, '--', ...runs],
   { encoding: 'utf8', timeout: TIMEOUT_MS, maxBuffer: 64 * 1024 * 1024 },
 );
 const output = `${result.stdout ?? ''}${result.stderr ?? ''}`;

@@ -39,6 +39,8 @@ var _last_elapsed := 0.0
 
 func _ready() -> void:
 	process_physics_priority = 100  # sample after the player and the run loop have moved this tick
+	if OS.get_cmdline_user_args().has(SCRIPTED_FLAG):
+		FirstRun.over = true  # the opening is for a person, and marks the player's own file
 	_main = MAIN.instantiate() as MAIN_SCRIPT
 	add_child(_main)
 	_player = _main.get_node("Player")

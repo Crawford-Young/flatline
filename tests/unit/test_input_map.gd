@@ -66,6 +66,14 @@ func test_restart_is_declared_and_bound_to_r() -> void:
 	assert_eq(_physical_keys(&"restart"), [KEY_R] as Array[Key])
 
 
+func test_the_opening_is_skipped_with_a_key_nothing_else_uses() -> void:
+	assert_true(_project_input().has_section_key("input", "skip_opening"))
+	assert_eq(_physical_keys(&"skip_opening"), [KEY_H] as Array[Key])
+	for action in InputMap.get_actions():
+		if action != &"skip_opening" and not action.begins_with("ui_"):
+			assert_does_not_have(_physical_keys(action), KEY_H, action)
+
+
 func test_the_end_screen_reads_restart() -> void:
 	assert_true(FileAccess.get_file_as_string(END_SCREEN_SCRIPT).contains("&\"restart\""))
 
